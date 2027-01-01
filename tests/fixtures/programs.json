@@ -1,0 +1,1077 @@
+{
+ "blink": {
+  "blocks": {
+   "languageVersion": 0,
+   "blocks": [
+    {
+     "type": "arduino_setup",
+     "id": "#{)el5yXdw5s{Dr$oBHo",
+     "x": 20,
+     "y": 20,
+     "fields": {
+      "BAUD_RATE": "9600"
+     },
+     "inputs": {
+      "SETUP": {
+       "block": {
+        "type": "io_pinmode_num",
+        "id": "4(Q`A|O-fYJHB+wYO7tr",
+        "fields": {
+         "MODE": "OUTPUT"
+        },
+        "inputs": {
+         "PIN": {
+          "block": {
+           "type": "math_number",
+           "id": "hp)J02u@QJXJ~w6*mP6m",
+           "fields": {
+            "NUM": 13
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    {
+     "type": "arduino_loop",
+     "id": "f[:M{eoiDb.gEgtDoKP?",
+     "x": 20,
+     "y": 200,
+     "inputs": {
+      "LOOP": {
+       "block": {
+        "type": "io_digitalwrite_num",
+        "id": "CI6A$NA,1xm,wr36F]0*",
+        "inputs": {
+         "PIN": {
+          "block": {
+           "type": "math_number",
+           "id": "MOwL;H]Q6QtQuS5F/+22",
+           "fields": {
+            "NUM": 13
+           }
+          }
+         },
+         "STATE": {
+          "block": {
+           "type": "io_digital_state",
+           "id": "`M/[UaiGa?yX,cyBg?W]",
+           "fields": {
+            "STATE": "HIGH"
+           }
+          }
+         }
+        },
+        "next": {
+         "block": {
+          "type": "time_delay",
+          "id": "9zzAIPBL3ci$qMWVk(nm",
+          "inputs": {
+           "DELAY_TIME_MILI": {
+            "shadow": {
+             "type": "math_number",
+             "id": ":L_2uud1DNJ8Zl*K(m[5",
+             "fields": {
+              "NUM": 500
+             }
+            }
+           }
+          },
+          "next": {
+           "block": {
+            "type": "io_digitalwrite_num",
+            "id": "91y5(Z/ce~TG@b!#e}K3",
+            "inputs": {
+             "PIN": {
+              "block": {
+               "type": "math_number",
+               "id": "XDyK`/}[Q[7R#pKceO?U",
+               "fields": {
+                "NUM": 13
+               }
+              }
+             },
+             "STATE": {
+              "block": {
+               "type": "io_digital_state",
+               "id": ".(x:0!n6R%8h!Fg*@2`b",
+               "fields": {
+                "STATE": "LOW"
+               }
+              }
+             }
+            },
+            "next": {
+             "block": {
+              "type": "time_delay",
+              "id": "zjN|[HAk[n-_,OmNl{/+",
+              "inputs": {
+               "DELAY_TIME_MILI": {
+                "shadow": {
+                 "type": "math_number",
+                 "id": "9%Gk9KgBBmQ|-rodq{+j",
+                 "fields": {
+                  "NUM": 500
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   ]
+  }
+ },
+ "robot": {
+  "blocks": {
+   "languageVersion": 0,
+   "blocks": [
+    {
+     "type": "arduino_setup",
+     "id": ":twg*v#i9W[Dcq*#/,Vx",
+     "x": 20,
+     "y": 20,
+     "fields": {
+      "BAUD_RATE": "115200"
+     },
+     "inputs": {
+      "SETUP": {
+       "block": {
+        "type": "sensor_ultrasonic_init",
+        "id": "MG/%kt~GsBZYM^0zy.89",
+        "fields": {
+         "SONAR_VAR": {
+          "id": "KD~B6c7IkzC9lcmTUVS:"
+         },
+         "TRIG_PIN": "3",
+         "ECHO_PIN": "4",
+         "MAX_DIST": 200
+        },
+        "next": {
+         "block": {
+          "type": "servo_attach",
+          "id": "OF;DsK-uCK=?EJX926pW",
+          "fields": {
+           "SERVO_VAR": {
+            "id": "I=^W@l=_WPM/?o:+0iW/"
+           },
+           "PIN": "0"
+          },
+          "next": {
+           "block": {
+            "type": "l298n_attach",
+            "id": "O0t34;O5Imf@2Z0qn~}*",
+            "fields": {
+             "VAR": {
+              "id": "ILmsO|+poatU9,O),oXo"
+             },
+             "ENA": "3",
+             "ENB": "3",
+             "IN1": "0",
+             "IN2": "0",
+             "IN3": "0",
+             "IN4": "0"
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    {
+     "type": "arduino_loop",
+     "id": "@fT|NQ2kw$)/!#N}js{R",
+     "x": 20,
+     "y": 300,
+     "inputs": {
+      "LOOP": {
+       "block": {
+        "type": "variables_set",
+        "id": "avWKUUOOO{iC$dJ|6ovO",
+        "fields": {
+         "TYPE": "int",
+         "VAR": {
+          "id": "1HP{t(!%;1O(=0Yb]eJv"
+         }
+        },
+        "inputs": {
+         "VALUE": {
+          "block": {
+           "type": "sensor_ultrasonic_read",
+           "id": "OG@9bml^v?Z$(6AuW_mt",
+           "fields": {
+            "SONAR_VAR": {
+             "id": "KD~B6c7IkzC9lcmTUVS:"
+            }
+           }
+          }
+         }
+        },
+        "next": {
+         "block": {
+          "type": "logic_if_else",
+          "id": ".FKkcK7hhjNVUIi^Gxy4",
+          "inputs": {
+           "IF": {
+            "block": {
+             "type": "logic_compare",
+             "id": "[;R!F0zXfbMhElvm|*W4",
+             "fields": {
+              "OP": "LT"
+             },
+             "inputs": {
+              "A": {
+               "block": {
+                "type": "variables_get",
+                "id": "Y3n;sSt-a@cyO#gZE!11",
+                "fields": {
+                 "VAR": {
+                  "id": "1HP{t(!%;1O(=0Yb]eJv"
+                 }
+                }
+               }
+              },
+              "B": {
+               "block": {
+                "type": "math_number",
+                "id": "N|r*b}~H~O.)0mf-#Cw}",
+                "fields": {
+                 "NUM": 20
+                }
+               }
+              }
+             }
+            }
+           },
+           "DO": {
+            "block": {
+             "type": "l298n_set_direction",
+             "id": "[pt{#|,is!rbO(qE(wI9",
+             "fields": {
+              "VAR": {
+               "id": "ILmsO|+poatU9,O),oXo"
+              },
+              "MOTOR_CHOICE": "A",
+              "DIRECTION": "BACKWARD"
+             },
+             "next": {
+              "block": {
+               "type": "servo_write",
+               "id": "nx_rW+*%t)7Y..@6T4u8",
+               "fields": {
+                "SERVO_VAR": {
+                 "id": "I=^W@l=_WPM/?o:+0iW/"
+                }
+               },
+               "inputs": {
+                "DEGREE": {
+                 "shadow": {
+                  "type": "math_number",
+                  "id": "O]L`L?B^5bM^Rri[VMXT",
+                  "fields": {
+                   "NUM": 45
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           },
+           "ELSE": {
+            "block": {
+             "type": "l298n_set_speed",
+             "id": "vN#(,ow*m61,/9OgL9uD",
+             "fields": {
+              "VAR": {
+               "id": "ILmsO|+poatU9,O),oXo"
+              },
+              "MOTOR_CHOICE": "A"
+             },
+             "next": {
+              "block": {
+               "type": "servo_write",
+               "id": "1?b@vh,/R6UO=`lxpjGM",
+               "fields": {
+                "SERVO_VAR": {
+                 "id": "I=^W@l=_WPM/?o:+0iW/"
+                }
+               },
+               "inputs": {
+                "DEGREE": {
+                 "shadow": {
+                  "type": "math_number",
+                  "id": "2-fv|xJrFD75FRXMJ2rK",
+                  "fields": {
+                   "NUM": 90
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          },
+          "next": {
+           "block": {
+            "type": "serial_print",
+            "id": "bqPI2/8KGG:UP3Ceo;*E",
+            "fields": {
+             "NEW_LINE": true
+            },
+            "inputs": {
+             "CONTENT": {
+              "block": {
+               "type": "variables_get",
+               "id": "!.^EM7o+fr#v=[AUt}pm",
+               "fields": {
+                "VAR": {
+                 "id": "1HP{t(!%;1O(=0Yb]eJv"
+                }
+               }
+              }
+             }
+            },
+            "next": {
+             "block": {
+              "type": "time_delay",
+              "id": "~~GNPLiBO$hf9*7kMzC=",
+              "inputs": {
+               "DELAY_TIME_MILI": {
+                "shadow": {
+                 "type": "math_number",
+                 "id": "3n2A9IZ+i}7TLll=q7G-",
+                 "fields": {
+                  "NUM": 100
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  "variables": [
+   {
+    "name": "mySonar",
+    "id": "KD~B6c7IkzC9lcmTUVS:"
+   },
+   {
+    "name": "myL298N",
+    "id": "ILmsO|+poatU9,O),oXo"
+   },
+   {
+    "name": "myServo",
+    "id": "I=^W@l=_WPM/?o:+0iW/"
+   },
+   {
+    "name": "dist",
+    "id": "1HP{t(!%;1O(=0Yb]eJv"
+   }
+  ]
+ },
+ "pid": {
+  "blocks": {
+   "languageVersion": 0,
+   "blocks": [
+    {
+     "type": "arduino_setup",
+     "id": "S=32dBcHYud;~NtQ22H0",
+     "x": 20,
+     "y": 20,
+     "fields": {
+      "BAUD_RATE": "9600"
+     },
+     "inputs": {
+      "SETUP": {
+       "block": {
+        "type": "pid_create",
+        "id": ".?pCtq-k(y7hnedlChvh",
+        "fields": {
+         "VAR": {
+          "id": "9F*#a@JR1)oiaH|Zw}y|"
+         }
+        },
+        "next": {
+         "block": {
+          "type": "pid_set_limits",
+          "id": "!)=qaVL*/wJ47u+3TK]7",
+          "fields": {
+           "VAR": {
+            "id": "9F*#a@JR1)oiaH|Zw}y|"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    {
+     "type": "arduino_loop",
+     "id": "{`uqj:EW{H!PjBMj$xob",
+     "x": 20,
+     "y": 300,
+     "inputs": {
+      "LOOP": {
+       "block": {
+        "type": "pid_compute",
+        "id": "hil~MD%22_ST(m(;C=-d",
+        "fields": {
+         "VAR": {
+          "id": "9F*#a@JR1)oiaH|Zw}y|"
+         }
+        },
+        "next": {
+         "block": {
+          "type": "io_pwm_write",
+          "id": "*/P``VV`wmSk(h+`/?B6",
+          "inputs": {
+           "PIN": {
+            "block": {
+             "type": "math_number",
+             "id": "?,rly2Hz)v{HlQWz*k].",
+             "fields": {
+              "NUM": 9
+             }
+            }
+           },
+           "VALUE": {
+            "block": {
+             "type": "pid_get_output",
+             "id": "3?2r,u=/gL.2w=mUeA,c",
+             "fields": {
+              "VAR": {
+               "id": "9F*#a@JR1)oiaH|Zw}y|"
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  "variables": [
+   {
+    "name": "pid",
+    "id": "9F*#a@JR1)oiaH|Zw}y|"
+   }
+  ]
+ },
+ "functions": {
+  "blocks": {
+   "languageVersion": 0,
+   "blocks": [
+    {
+     "type": "arduino_setup",
+     "id": "9mdo2[t8:V]%#Bxm5G}/",
+     "x": 20,
+     "y": 20,
+     "fields": {
+      "BAUD_RATE": "9600"
+     }
+    },
+    {
+     "type": "procedures_defnoreturn",
+     "id": "nxLN-e;lm|tq+uFD#mDT",
+     "x": 400,
+     "y": 20,
+     "icons": {
+      "comment": {
+       "text": "Describe this function...",
+       "pinned": false,
+       "height": 80,
+       "width": 160
+      }
+     },
+     "fields": {
+      "NAME": "sayHello"
+     },
+     "inputs": {
+      "STACK": {
+       "block": {
+        "type": "serial_print",
+        "id": "C!*B2Upe7)?+7m@HWpD]",
+        "fields": {
+         "NEW_LINE": true
+        },
+        "inputs": {
+         "CONTENT": {
+          "shadow": {
+           "type": "text",
+           "id": "YmBjY}E1Y}N}@_e@Pfj}",
+           "fields": {
+            "TEXT": "Hello"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    {
+     "type": "procedures_defreturn",
+     "id": "b5JzgeHk].7[d%GYb)DF",
+     "x": 400,
+     "y": 200,
+     "icons": {
+      "comment": {
+       "text": "Describe this function...",
+       "pinned": false,
+       "height": 80,
+       "width": 160
+      }
+     },
+     "fields": {
+      "NAME": "twice"
+     },
+     "inputs": {
+      "RETURN": {
+       "block": {
+        "type": "math_arithmetic",
+        "id": "f)`jlI]6,c!M85+,*y86",
+        "fields": {
+         "OP": "MULTIPLY"
+        },
+        "inputs": {
+         "A": {
+          "shadow": {
+           "type": "math_number",
+           "id": "8xK7SgpC)XOtc23IK7.U",
+           "fields": {
+            "NUM": 2
+           }
+          }
+         },
+         "B": {
+          "shadow": {
+           "type": "math_number",
+           "id": "H:7#Mv5d9S]Q4Y(=DahY",
+           "fields": {
+            "NUM": 21
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    {
+     "type": "arduino_loop",
+     "id": "|?O-$sWwH^rf~NAw}B5G",
+     "x": 20,
+     "y": 300,
+     "inputs": {
+      "LOOP": {
+       "block": {
+        "type": "procedures_callnoreturn",
+        "id": "n-4zf!3V}_AwkotX$)wn",
+        "extraState": {
+         "name": "sayHello"
+        },
+        "next": {
+         "block": {
+          "type": "serial_print",
+          "id": "4MVVioL4-nQtrn#9e%ox",
+          "fields": {
+           "NEW_LINE": true
+          },
+          "inputs": {
+           "CONTENT": {
+            "block": {
+             "type": "procedures_callreturn",
+             "id": "d_u6u9(;AlyFSFx.66uP",
+             "extraState": {
+              "name": "twice"
+             }
+            }
+           }
+          },
+          "next": {
+           "block": {
+            "type": "controls_repeat_ext",
+            "id": ";=NKCOyGmRVp=(QPQRuu",
+            "inputs": {
+             "TIMES": {
+              "shadow": {
+               "type": "math_number",
+               "id": "2n9C`j[V0.`euN/[?v%-",
+               "fields": {
+                "NUM": 3
+               }
+              }
+             },
+             "DO": {
+              "block": {
+               "type": "time_delay",
+               "id": "Ot:udHb2E-HlfYlrl%4)",
+               "inputs": {
+                "DELAY_TIME_MILI": {
+                 "shadow": {
+                  "type": "math_number",
+                  "id": "RaM]1eyw8QFcX$f;eWi@",
+                  "fields": {
+                   "NUM": 10
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   ]
+  }
+ },
+ "switch_vars": {
+  "blocks": {
+   "languageVersion": 0,
+   "blocks": [
+    {
+     "type": "arduino_setup",
+     "id": "_R8:;eMu(TZaV}:{98e5",
+     "x": 20,
+     "y": 20,
+     "fields": {
+      "BAUD_RATE": "9600"
+     },
+     "inputs": {
+      "SETUP": {
+       "block": {
+        "type": "variables_set",
+        "id": "|jWO*(IY~6=ZKTAWt@fQ",
+        "fields": {
+         "TYPE": "int",
+         "VAR": {
+          "id": "z5v@`fC.uLn~7oY#7bY`"
+         }
+        },
+        "inputs": {
+         "VALUE": {
+          "shadow": {
+           "type": "math_number",
+           "id": "%n7Rgn.N$!P+l%4?]I$t",
+           "fields": {
+            "NUM": 1
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    {
+     "type": "arduino_loop",
+     "id": "NqZ;m4n!A}`Y%(M|?`@I",
+     "x": 20,
+     "y": 300,
+     "inputs": {
+      "LOOP": {
+       "block": {
+        "type": "controls_switch",
+        "id": "r}Z%1F/6DiE+13~SXN8N",
+        "inputs": {
+         "SWITCH_VALUE": {
+          "block": {
+           "type": "variables_get",
+           "id": "8itCWSaG,Fder;se1Py=",
+           "fields": {
+            "VAR": {
+             "id": "z5v@`fC.uLn~7oY#7bY`"
+            }
+           }
+          }
+         },
+         "CASES": {
+          "block": {
+           "type": "controls_case",
+           "id": "]Io;e8*BnPMZfno]d1}=",
+           "inputs": {
+            "CASE_VALUE": {
+             "shadow": {
+              "type": "math_number",
+              "id": ".tMO#WNk[=f=;x|lftp(",
+              "fields": {
+               "NUM": 1
+              }
+             }
+            },
+            "DO": {
+             "block": {
+              "type": "serial_print",
+              "id": "hy0pQ21PxIpdVhZ/WD{,",
+              "fields": {
+               "NEW_LINE": true
+              },
+              "inputs": {
+               "CONTENT": {
+                "shadow": {
+                 "type": "text",
+                 "id": "qB8-F?gBB^[c$44i]gG`",
+                 "fields": {
+                  "TEXT": "one"
+                 }
+                }
+               }
+              },
+              "next": {
+               "block": {
+                "type": "controls_break",
+                "id": "-!VB$cQA=5bBDJ();l-n"
+               }
+              }
+             }
+            }
+           },
+           "next": {
+            "block": {
+             "type": "controls_default",
+             "id": "?Ko([q}LbSM`%?s*Zg`C",
+             "inputs": {
+              "DO": {
+               "block": {
+                "type": "variables_change",
+                "id": "?K!++rm$/5:~*?`XqCMR",
+                "fields": {
+                 "VAR": {
+                  "id": "z5v@`fC.uLn~7oY#7bY`"
+                 }
+                },
+                "inputs": {
+                 "DELTA": {
+                  "shadow": {
+                   "type": "math_number",
+                   "id": "1UKcz-xW9Qe+srY=[kDS",
+                   "fields": {
+                    "NUM": 1
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        },
+        "next": {
+         "block": {
+          "type": "controls_for",
+          "id": "oaFz3Vy)fimmv+YcO!DF",
+          "fields": {
+           "VAR": {
+            "id": "dXj#$nF=PBI6C0h7!mw2"
+           }
+          },
+          "inputs": {
+           "FROM": {
+            "shadow": {
+             "type": "math_number",
+             "id": "rGxzo]~/9q]=_Qvn5Mze",
+             "fields": {
+              "NUM": 1
+             }
+            }
+           },
+           "TO": {
+            "shadow": {
+             "type": "math_number",
+             "id": ")lh4rxd^*Sa-fn=zgeGZ",
+             "fields": {
+              "NUM": 10
+             }
+            }
+           },
+           "BY": {
+            "shadow": {
+             "type": "math_number",
+             "id": "OE[Fa_MfjY$q]9:yGn/r",
+             "fields": {
+              "NUM": 1
+             }
+            }
+           },
+           "DO": {
+            "block": {
+             "type": "serial_print",
+             "id": "9{##5jXUAWV:2VB[S(Ek",
+             "fields": {
+              "NEW_LINE": true
+             },
+             "inputs": {
+              "CONTENT": {
+               "block": {
+                "type": "math_map",
+                "id": "Pz~-/_jTogB{]o^7OMxj",
+                "inputs": {
+                 "VALUE": {
+                  "block": {
+                   "type": "io_analogread_num",
+                   "id": "n;I0)H1liqy!%wT#8XiN",
+                   "inputs": {
+                    "PIN": {
+                     "block": {
+                      "type": "io_analog_pin",
+                      "id": "CJ7GpY!?7bwnam-u{$ry",
+                      "fields": {
+                       "PIN": "A0"
+                      }
+                     }
+                    }
+                   }
+                  }
+                 },
+                 "FROM_LOW": {
+                  "shadow": {
+                   "type": "math_number",
+                   "id": "4qMLP0aML?H_h}*pTaG+",
+                   "fields": {
+                    "NUM": 0
+                   }
+                  }
+                 },
+                 "FROM_HIGH": {
+                  "shadow": {
+                   "type": "math_number",
+                   "id": "b6I]PJ8Swk|+,-!-wZs7",
+                   "fields": {
+                    "NUM": 1023
+                   }
+                  }
+                 },
+                 "TO_LOW": {
+                  "shadow": {
+                   "type": "math_number",
+                   "id": "kF{mGW_sN~z_|16_D-d#",
+                   "fields": {
+                    "NUM": 0
+                   }
+                  }
+                 },
+                 "TO_HIGH": {
+                  "shadow": {
+                   "type": "math_number",
+                   "id": ")T!7=#4H^#IcT)l}VpLV",
+                   "fields": {
+                    "NUM": 255
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  "variables": [
+   {
+    "name": "mode",
+    "id": "z5v@`fC.uLn~7oY#7bY`"
+   },
+   {
+    "name": "i",
+    "id": "dXj#$nF=PBI6C0h7!mw2"
+   }
+  ]
+ },
+ "encoder_stepper": {
+  "blocks": {
+   "languageVersion": 0,
+   "blocks": [
+    {
+     "type": "arduino_setup",
+     "id": "r~jF5%d`6emG*wRAVU)n",
+     "x": 20,
+     "y": 20,
+     "fields": {
+      "BAUD_RATE": "9600"
+     },
+     "inputs": {
+      "SETUP": {
+       "block": {
+        "type": "encoder_init",
+        "id": "o4Z6Z*.^e}C^{-.-*Wy6",
+        "fields": {
+         "ENCODER_VAR": {
+          "id": "Nrc[jljj!iQ~#I_3eU[w"
+         },
+         "CLK_PIN": "0",
+         "DT_PIN": "0"
+        },
+        "next": {
+         "block": {
+          "type": "stepper_setup_4pin",
+          "id": "ARpr`Nb,IN[;q_PD|yc@",
+          "fields": {
+           "STEPPER_VAR": {
+            "id": "Q-FfhGOZ?M@TvE*(#ZxP"
+           },
+           "STEPS": 2048,
+           "PIN1": "0",
+           "PIN3": "0",
+           "PIN2": "0",
+           "PIN4": "0"
+          },
+          "next": {
+           "block": {
+            "type": "stepper_set_speed",
+            "id": "[]|],aHS9%:T9#lk{BX-",
+            "fields": {
+             "STEPPER_VAR": {
+              "id": "Q-FfhGOZ?M@TvE*(#ZxP"
+             },
+             "SPEED": 10
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    {
+     "type": "arduino_loop",
+     "id": "o3=a%_L1.hJzRfRiHJ;3",
+     "x": 20,
+     "y": 300,
+     "inputs": {
+      "LOOP": {
+       "block": {
+        "type": "stepper_step",
+        "id": ",x8/5d!tq,Fkn2P2vRO#",
+        "fields": {
+         "STEPPER_VAR": {
+          "id": "Q-FfhGOZ?M@TvE*(#ZxP"
+         }
+        },
+        "inputs": {
+         "STEPS": {
+          "block": {
+           "type": "encoder_read",
+           "id": "|u7QftIo*,l8!@/,Is?y",
+           "fields": {
+            "ENCODER_VAR": {
+             "id": "Nrc[jljj!iQ~#I_3eU[w"
+            }
+           }
+          }
+         }
+        },
+        "next": {
+         "block": {
+          "type": "encoder_write",
+          "id": "^|mU0#V~kn=g}g3J?2r,",
+          "fields": {
+           "ENCODER_VAR": {
+            "id": "Nrc[jljj!iQ~#I_3eU[w"
+           }
+          },
+          "inputs": {
+           "VALUE": {
+            "shadow": {
+             "type": "math_number",
+             "id": "eLh$^ssioDVsYW`[0_TK",
+             "fields": {
+              "NUM": 0
+             }
+            }
+           }
+          },
+          "next": {
+           "block": {
+            "type": "serial_print",
+            "id": ".YO|^4kb0usm+X3y(+/0",
+            "fields": {
+             "NEW_LINE": true
+            },
+            "inputs": {
+             "CONTENT": {
+              "block": {
+               "type": "math_trig_dropdown",
+               "id": "_u3wNu_F#Rd|=z,Kj3bO",
+               "fields": {
+                "OP": "sin"
+               },
+               "inputs": {
+                "NUM": {
+                 "shadow": {
+                  "type": "math_number",
+                  "id": "gTy,OyxZ6tLvl[inr2(?",
+                  "fields": {
+                   "NUM": 45
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  "variables": [
+   {
+    "name": "myStepper",
+    "id": "Q-FfhGOZ?M@TvE*(#ZxP"
+   },
+   {
+    "name": "myEncoder",
+    "id": "Nrc[jljj!iQ~#I_3eU[w"
+   }
+  ]
+ }
+}

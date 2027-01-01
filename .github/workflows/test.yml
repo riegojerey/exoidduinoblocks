@@ -1,0 +1,51 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  codegen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      # Only the test runner is needed; skip Electron's binary download and
+      # the native serialport rebuild.
+      - name: Install test dependencies
+        run: npm ci --ignore-scripts
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+
+      - name: Install Chromium
+        run: npx playwright-core install --with-deps chromium
+
+      - name: Generate code for every block and sample program
+        run: npm test
+
+      - uses: arduino/setup-arduino-cli@v2.1.0
+        with:
+          version: 1.6.1
+
+      - name: Install AVR core and libraries
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install arduino:avr
+          arduino-cli lib install NewPing Servo Stepper Encoder PID
+
+      - name: Compile sample programs for Arduino Uno
+        run: |
+          for sketch in tests/out/*/; do
+            echo "::group::$sketch"
+            arduino-cli compile --fqbn arduino:avr:uno "$sketch"
+            echo "::endgroup::"
+          done

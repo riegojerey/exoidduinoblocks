@@ -9,7 +9,8 @@
     "build:win": "pwsh setup.ps1",
     "rebuild": "electron-rebuild",
     "clean": "rimraf node_modules dist",
-    "postinstall": "electron-builder install-app-deps"
+    "postinstall": "electron-builder install-app-deps",
+    "test": "node tests/codegen.test.mjs"
   },
   "author": "Exoid Robotics",
   "license": "MIT",
@@ -25,6 +26,7 @@
     "@electron/rebuild": "^4.2.1",
     "electron": "^45.8.3",
     "electron-builder": "^26.18.0",
+    "playwright-core": "^1.66.1",
     "rimraf": "^6.1.7"
   },
   "build": {

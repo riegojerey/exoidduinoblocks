@@ -100,3 +100,6 @@ arduino-data/package_index*.json*
 arduino-data/library_index*.json*
 arduino-data/tmp/
 inventory.yaml
+
+# Test output
+tests/out/
