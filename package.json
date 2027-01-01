@@ -14,20 +14,18 @@
   "author": "Exoid Robotics",
   "license": "MIT",
   "engines": {
-    "node": ">=16.0.0"
+    "node": ">=22.12.0"
   },
   "dependencies": {
-    "@serialport/parser-readline": "^11.0.1",
-    "electron-log": "^5.4.0",
-    "node-fetch": "^2.6.7",
-    "serialport": "^11.0.1"
+    "@serialport/parser-readline": "^13.0.0",
+    "electron-log": "^5.5.0",
+    "serialport": "^13.0.0"
   },
   "devDependencies": {
-    "@electron/rebuild": "^3.6.0",
-    "adm-zip": "^0.5.10",
-    "electron": "^28.3.3",
-    "electron-builder": "^24.13.3",
-    "rimraf": "^5.0.1"
+    "@electron/rebuild": "^4.2.1",
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0",
+    "rimraf": "^6.1.7"
   },
   "build": {
     "appId": "com.exoidrobotics.exoblocks",
@@ -43,33 +41,22 @@
       "app.js",
       "app_*.js",
       "libs/**/*",
-      "package.json",
-      {
-        "from": "arduino-data",
-        "to": "resources/arduino-data",
-        "filter": [
-          "arduino-cli.exe",
-          "arduino-cli.yaml",
-          "boards/**/*",
-          "libraries/**/*",
-          "packages/**/*"
-        ]
-      }
+      "package.json"
     ],
     "win": {
       "target": [
         "nsis",
         "portable"
       ],
-      "icon": "electron/icons/Icon.ico"
+      "icon": "electron/icons/icon.ico"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "installerIcon": "electron/icons/Icon.ico",
-      "uninstallerIcon": "electron/icons/Icon.ico",
+      "installerIcon": "electron/icons/icon.ico",
+      "uninstallerIcon": "electron/icons/icon.ico",
       "artifactName": "${productName} Setup ${version}.${ext}"
     },
     "portable": {
@@ -78,8 +65,7 @@
     "asar": true,
     "asarUnpack": [
       "node_modules/@serialport/**/*",
-      "node_modules/@serialport/bindings-cpp/**/*",
-      "resources/arduino-data/**/*"
+      "node_modules/@serialport/bindings-cpp/**/*"
     ],
     "extraResources": [
       {

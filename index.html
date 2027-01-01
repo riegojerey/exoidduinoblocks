@@ -16,15 +16,9 @@
         // Debug logging
         console.log('Initializing ExoBlocks environment...');
         
-        // Environment detection
-        window.isElectron = (function() {
-            try {
-                return typeof require !== 'undefined';
-            } catch (e) {
-                console.log('Running in web browser mode');
-                return false;
-            }
-        })();
+        // Environment detection: electron/preload.js exposes window.exoBridge
+        // before any page script runs; a plain browser has no bridge.
+        window.isElectron = !!(window.exoBridge && window.exoBridge.isElectron);
 
         // Create web fallback before any other scripts load
         if (!window.isElectron) {

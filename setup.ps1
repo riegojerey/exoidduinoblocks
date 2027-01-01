@@ -1,9 +1,17 @@
-# Setup script for ExoBlocks
-# This script handles the build process
+﻿# Setup script for ExoBlocks
+# Installs dependencies, prepares a self-contained Arduino toolchain in
+# arduino-data/ and builds the Windows installer and portable EXE.
+
+$ErrorActionPreference = "Stop"
 
 # Get absolute path where the script is running
 $baseDir = (Get-Location).Path
 Write-Host "🚀 Starting ExoBlocks Build in: $baseDir" -ForegroundColor Cyan
+
+# Pinned Arduino CLI release. Update both values together; the SHA-256 is listed
+# in the release's <version>-checksums.txt on GitHub.
+$arduinoCliVersion = "1.6.1"
+$arduinoCliSha256 = "af2575009a30a0e7963985322857c8ec2439f8ed026c06f293219ee314f99d87"
 
 # Function to handle errors
 function Handle-Error {
@@ -11,6 +19,14 @@ function Handle-Error {
     Write-Host "❌ Error: $ErrorMessage" -ForegroundColor Red
     Write-Host "Please fix the error and run the script again."
     exit 1
+}
+
+# Run a native command and stop if it fails ($ErrorActionPreference does not
+# cover exit codes of external programs in Windows PowerShell 5.1).
+function Invoke-Checked {
+    param([string]$Description, [scriptblock]$Command)
+    & $Command
+    if ($LASTEXITCODE -ne 0) { Handle-Error "$Description failed (exit code $LASTEXITCODE)" }
 }
 
 # Function to safely create path
@@ -52,8 +68,8 @@ Clean-ComPorts
 # Check prerequisites
 Write-Host "🔍 Checking prerequisites..." -ForegroundColor Yellow
 
-# Check Node.js version
-$requiredNodeVersion = "16.0.0"
+# Electron 45 and @electron/rebuild 4 need Node.js 22.12 or newer
+$requiredNodeVersion = "22.12.0"
 $nodeVersion = (node -v).TrimStart('v')
 if ([version]$nodeVersion -lt [version]$requiredNodeVersion) {
     Handle-Error "Node.js version $requiredNodeVersion or higher is required. Current version: $nodeVersion"
@@ -74,165 +90,98 @@ if (Test-Path "dist") {
 $arduinoDataDir = Create-SafePath (Join-Path $baseDir "arduino-data")
 $librariesDir = Create-SafePath (Join-Path $arduinoDataDir "libraries")
 
-# Install npm dependencies
+# Install npm dependencies exactly as pinned in package-lock.json.
+# (postinstall runs electron-builder install-app-deps for the serialport binding.)
 Write-Host "📦 Installing npm dependencies..." -ForegroundColor Yellow
-npm install --ignore-scripts --save node-fetch@2.6.7 @serialport/parser-readline@11.0.1 serialport@11.0.1
-npm install --ignore-scripts --save-dev adm-zip@0.5.10 electron@28.3.3 electron-builder@24.13.3 @electron/rebuild@3.6.0 rimraf@5.0.1
-
-# Rebuild native modules
-Write-Host "🔨 Rebuilding native modules..." -ForegroundColor Yellow
-npx electron-rebuild
+Invoke-Checked "npm ci" { npm ci }
 
 # Download and setup Arduino CLI
-Write-Host "📥 Setting up Arduino CLI..." -ForegroundColor Yellow
+Write-Host "📥 Setting up Arduino CLI $arduinoCliVersion..." -ForegroundColor Yellow
 
 $arduinoCliPath = Join-Path $arduinoDataDir "arduino-cli.exe"
 
-# Download Arduino CLI if not exists
-if (-not (Test-Path $arduinoCliPath)) {
-    Write-Host "Downloading Arduino CLI..."
-    $arduinoCliUrl = "https://downloads.arduino.cc/arduino-cli/arduino-cli_latest_Windows_64bit.zip"
-    $tempZip = Join-Path $arduinoDataDir "temp.zip"
-    
+$installedVersion = ""
+if (Test-Path $arduinoCliPath) {
+    $installedVersion = (& $arduinoCliPath version 2>$null) -join " "
+}
+
+if ($installedVersion -notmatch "Version: $([regex]::Escape($arduinoCliVersion)) ") {
+    $arduinoCliUrl = "https://github.com/arduino/arduino-cli/releases/download/v$arduinoCliVersion/arduino-cli_${arduinoCliVersion}_Windows_64bit.zip"
+    $tempZip = Join-Path $arduinoDataDir "arduino-cli-download.zip"
+    $tempExtract = Join-Path $arduinoDataDir "arduino-cli-extract"
+
     try {
         Write-Host "Downloading from: $arduinoCliUrl"
         Invoke-WebRequest -Uri $arduinoCliUrl -OutFile $tempZip
-        Write-Host "Download complete. Extracting..."
-        Expand-Archive -Path $tempZip -DestinationPath $arduinoDataDir -Force
-        Remove-Item $tempZip -Force
-        
-        if (-not (Test-Path $arduinoCliPath)) {
-            $extractedExe = Get-ChildItem -Path $arduinoDataDir -Filter "arduino-cli*.exe" -Recurse | Select-Object -First 1
-            if ($extractedExe) {
-                Move-Item -Path $extractedExe.FullName -Destination $arduinoCliPath -Force
-                Write-Host "Moved Arduino CLI to correct location: $arduinoCliPath"
-            } else {
-                throw "Arduino CLI executable not found after extraction"
-            }
+
+        $actualHash = (Get-FileHash -Algorithm SHA256 $tempZip).Hash.ToLower()
+        if ($actualHash -ne $arduinoCliSha256) {
+            throw "SHA-256 mismatch for Arduino CLI download (expected $arduinoCliSha256, got $actualHash)"
         }
+        Write-Host "Checksum verified. Extracting..."
+
+        if (Test-Path $tempExtract) { Remove-Item -Recurse -Force $tempExtract }
+        Expand-Archive -Path $tempZip -DestinationPath $tempExtract -Force
+        $extractedExe = Get-ChildItem -Path $tempExtract -Filter "arduino-cli.exe" -Recurse | Select-Object -First 1
+        if (-not $extractedExe) { throw "arduino-cli.exe not found in the downloaded archive" }
+        Copy-Item -Path $extractedExe.FullName -Destination $arduinoCliPath -Force
     } catch {
         Handle-Error "Failed to download or extract Arduino CLI: $_"
+    } finally {
+        if (Test-Path $tempZip) { Remove-Item $tempZip -Force }
+        if (Test-Path $tempExtract) { Remove-Item -Recurse -Force $tempExtract }
     }
 }
+Write-Host "✅ $((& $arduinoCliPath version) -join ' ')" -ForegroundColor Green
 
-# Create Arduino CLI config
+# Arduino CLI config. The app (electron/main.js) also sets the
+# ARDUINO_DIRECTORIES_* variables to arduino-data when it runs the CLI.
 $configPath = Join-Path $arduinoDataDir "arduino-cli.yaml"
-
-Write-Host "Creating Arduino CLI config at: $configPath with relative paths for offline use."
 @"
 board_manager:
-  additional_urls: [] # Keep this empty for a fully offline build, or pre-fill if you have specific local package indexes
-daemon:
-  port: "50051"
-directories:
-  data: "."      # Paths are relative to this YAML file's location
-  downloads: "./downloads" 
-  user: "."      # Sketchbook / libraries path relative to this YAML file
-logging:
-  file: ""
-  format: "text"
-  level: "info"
+  additional_urls: []
 "@ | Set-Content $configPath
 
-# Initialize Arduino CLI
+# arduino-cli resolves relative directories against the working directory, so
+# point it at arduino-data explicitly: cores and libraries must land there to be
+# bundled with the app (not in this machine's %LOCALAPPDATA%\Arduino15).
+$env:ARDUINO_DIRECTORIES_DATA = $arduinoDataDir
+$env:ARDUINO_DIRECTORIES_USER = $arduinoDataDir
+$env:ARDUINO_DIRECTORIES_DOWNLOADS = Join-Path $arduinoDataDir "downloads"
+
 Write-Host "Initializing Arduino CLI (core update and AVR core install)..."
-try {
-    & $arduinoCliPath config init --overwrite --config-file "$configPath" # Should re-read the new relative config
-    & $arduinoCliPath core update-index --config-file "$configPath"
-    
-    # Install core packages - Essential for offline compilation
-    Write-Host "Installing arduino:avr core..."
-    & $arduinoCliPath core install arduino:avr --config-file "$configPath"
-    
-    # Install required libraries using the CLI - will go into arduino-data/libraries/
-    Write-Host "Installing required Arduino libraries..."
-    $requiredLibraries = @("Servo", "Stepper", "Firmata", "NewPing", "PID")
-    foreach ($lib in $requiredLibraries) {
-        Write-Host "Installing library: $lib"
-        & $arduinoCliPath lib install $lib --config-file "$configPath"
-    }
-    Write-Host "Required libraries installation step completed."
-    
-} catch {
-    # If core or library install fails, this is critical for an offline app
-    Handle-Error "Failed during Arduino CLI core or library setup: $_"
+Invoke-Checked "arduino-cli core update-index" { & $arduinoCliPath core update-index --config-file "$configPath" }
+
+# Install core packages - Essential for offline compilation
+Write-Host "Installing arduino:avr core..."
+Invoke-Checked "arduino-cli core install arduino:avr" { & $arduinoCliPath core install arduino:avr --config-file "$configPath" }
+
+# Install the libraries the generated sketches #include (into arduino-data/libraries).
+# Encoder is Paul Stoffregen's library (the Encoder block uses its API).
+Write-Host "Installing required Arduino libraries..."
+$requiredLibraries = @("Servo", "Stepper", "Firmata", "NewPing", "PID", "Encoder")
+foreach ($lib in $requiredLibraries) {
+    Write-Host "Installing library: $lib"
+    Invoke-Checked "arduino-cli lib install $lib" { & $arduinoCliPath lib install $lib --config-file "$configPath" }
 }
+Write-Host "Required libraries installation step completed."
 
-# Create manual Encoder library implementation
-Write-Host "📝 Creating manual Encoder library..." -ForegroundColor Yellow
-$encoderDir = Create-SafePath (Join-Path $librariesDir "Encoder")
-$encoderHeaderPath = Join-Path $encoderDir "Encoder.h"
-$encoderCppPath = Join-Path $encoderDir "Encoder.cpp"
-
-@"
-#ifndef Encoder_h
-#define Encoder_h
-
-#include "Arduino.h"
-
-class Encoder {
-public:
-    Encoder(uint8_t pin1, uint8_t pin2);
-    long read();
-    void write(long p);
-private:
-    uint8_t _pin1, _pin2;
-    volatile long _position;
-    static void updateEncoder();
-};
-
-#endif
-"@ | Set-Content $encoderHeaderPath
-
-@"
-#include "Encoder.h"
-
-Encoder::Encoder(uint8_t pin1, uint8_t pin2) {
-    _pin1 = pin1;
-    _pin2 = pin2;
-    _position = 0;
-    
-    pinMode(_pin1, INPUT_PULLUP);
-    pinMode(_pin2, INPUT_PULLUP);
-    
-    attachInterrupt(digitalPinToInterrupt(_pin1), updateEncoder, CHANGE);
-    attachInterrupt(digitalPinToInterrupt(_pin2), updateEncoder, CHANGE);
+$avrCore = Join-Path $arduinoDataDir "packages\arduino\hardware\avr"
+if (-not (Test-Path $avrCore)) {
+    Handle-Error "arduino:avr core was not installed into $arduinoDataDir"
 }
-
-long Encoder::read() {
-    return _position;
-}
-
-void Encoder::write(long p) {
-    _position = p;
-}
-
-void Encoder::updateEncoder() {
-    // Simple implementation - increment on rising edge of pin1
-    if (digitalRead(_pin1) == HIGH) {
-        if (digitalRead(_pin2) == LOW) {
-            _position++;
-        } else {
-            _position--;
-        }
-    }
-}
-"@ | Set-Content $encoderCppPath
 
 # Build the application
 Write-Host "🏗️ Building the application..." -ForegroundColor Yellow
 
-# Build resources (Removed - Handled by electron-builder files config)
-# Write-Host "Building resources..."
-# npm run pack-resources 
-
 # Build both portable and installer versions
 Write-Host "Building application (both portable and installer)..."
-npx electron-builder --win
+Invoke-Checked "electron-builder" { npx electron-builder --win }
 
 # Verify build outputs
-$portableExe = Join-Path $baseDir "dist\ExoBlocks-1.0.0-portable.exe"
-$installerExe = Join-Path $baseDir "dist\ExoBlocks Setup 1.0.0.exe"
+$appVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
+$portableExe = Join-Path $baseDir "dist\ExoBlocks-$appVersion-portable.exe"
+$installerExe = Join-Path $baseDir "dist\ExoBlocks Setup $appVersion.exe"
 
 if (-not (Test-Path $portableExe)) {
     Handle-Error "Portable EXE file was not generated at: $portableExe"
@@ -245,4 +194,4 @@ if (-not (Test-Path $installerExe)) {
 Write-Host "`n✨ Build process completed! ✨" -ForegroundColor Cyan
 Write-Host "Generated files:"
 Write-Host "📦 Portable EXE: $portableExe" -ForegroundColor Green
-Write-Host "💿 Installer EXE: $installerExe" -ForegroundColor Green 
+Write-Host "💿 Installer EXE: $installerExe" -ForegroundColor Green

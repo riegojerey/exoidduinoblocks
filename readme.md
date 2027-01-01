@@ -48,28 +48,30 @@ Powerful enough for advanced applications:
 
 ## 🚀 Getting Started
 
-1. **Clone the Repository**
-   ```bash
-   git clone https://github.com/yourusername/exoblocks.git
-   cd exoblocks
-   ```
+ExoBlocks runs in two ways:
 
-2. **Build the Application**
-   - Run the setup script to build the application:
-   ```powershell
-   .\setup.ps1
-   ```
-   - This will install all necessary dependencies and create the executable files
-   - The built application will be available in the `dist` directory
+- **In the browser** (no install): open [riegojerey.github.io/exoidduinoblocks](https://riegojerey.github.io/exoidduinoblocks/) or `index.html`. You build programs and export the generated `.ino` code. Upload is disabled in the browser.
+- **As the Windows desktop app**: everything the browser version does, plus compiling and uploading to the board through a bundled Arduino CLI (works offline).
 
-3. **Open in Browser**
-   - Open `index.html` in your web browser
-   - No server required! Works completely client-side
+### Build the desktop app (Windows)
 
-4. **Start Building**
-   - Drag blocks from the toolbox
-   - Connect them to create your program
-   - Export the generated code to Arduino IDE
+Requirements: Windows 10/11 x64, [Node.js](https://nodejs.org/) 22.12 or newer, and an internet connection for the first build.
+
+```powershell
+git clone https://github.com/riegojerey/exoidduinoblocks.git
+cd exoidduinoblocks
+powershell -ExecutionPolicy Bypass -File .\setup.ps1
+```
+
+`setup.ps1` installs the npm packages from `package-lock.json`, downloads Arduino CLI (pinned version, checksum verified) into `arduino-data/`, installs the `arduino:avr` core and the libraries the blocks use into `arduino-data/`, and builds the installer and the portable EXE into `dist/`.
+
+For development, after `setup.ps1` has prepared `arduino-data/` once, run `npm start`.
+
+### Start Building
+
+- Drag blocks from the toolbox
+- Connect them to create your program
+- Upload from the desktop app, or export the generated code to the Arduino IDE
 
 ## 🔧 Block Categories
 
@@ -117,7 +119,11 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## File Structure
 
-* `index.html`: The main HTML file for the user interface.
+* `index.html`: The main HTML file for the user interface (also the toolbox definition).
+* `electron/main.js`: Electron main process: serial ports, board detection, compile and upload through Arduino CLI.
+* `electron/preload.js`: The only bridge between the page and the main process (the page has no Node access).
+* `setup.ps1`: Windows build script (npm packages, Arduino CLI, AVR core, libraries, installer).
+* `download_deps.ps1`: Refreshes the front-end libraries in `libs/` (Blockly, Prism, Font Awesome).
 * `style.css`: Contains the CSS rules for styling (Pastel Orange theme).
 * `app.js`: Main JavaScript file handling initialization, UI logic, base block definitions (Structure, IO, Time, Serial, Blink).
 * `app_motors.js`: JavaScript file containing visual definitions for Motor blocks (L298N, Servo, Stepper).
@@ -133,45 +139,24 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
     * `l298n.js`, `servo.js`, `stepper.js`: Generators for motor blocks.
     * `blink.js`: Generator for the custom blink block.
 
-## How to Run
-
-1.  **Clone the Repository:**
-    ```bash
-    git clone <your-repo-url>
-    cd exoblocks
-    ```
-2.  **Open `index.html`:** Open the `index.html` file directly in a modern web browser that supports the Web Serial API (like Google Chrome or Microsoft Edge).
-
-Alternatively, you can access the live version via GitHub Pages (if enabled): [https://riegojerey.github.io/exoidduinoblocks/](https://riegojerey.github.io/exoidduinoblocks/) (Replace with your actual GitHub Pages URL if different).
-
 ## Dependencies
 
-* **Browser:** Requires a modern browser supporting Web Serial API for port connection features.
-* **Arduino Libraries:** When using the generated code in the Arduino IDE or CLI, you will need to install the following libraries via the Arduino Library Manager:
-    * `NewPing` (for Ultrasonic Sensor)
-    * `Servo` (usually included with the IDE)
-    * `Stepper` (usually included with the IDE)
-    * `Encoder` (by Paul Stoffregen - commonly used for rotary encoders)
+* **Front end** (committed in `libs/`): Blockly 13.5.1, Prism 1.30.0, Font Awesome Free 6.7.2.
+* **Desktop app**: Electron 45, serialport 13, electron-builder 26, Arduino CLI 1.6.1.
+* **Arduino libraries** used by the generated code (installed into the desktop app by `setup.ps1`; install them yourself in the Arduino IDE when you export code):
+    * `NewPing` (Ultrasonic Sensor)
+    * `Servo`
+    * `Stepper`
+    * `Encoder` (by Paul Stoffregen)
+    * `PID` (PID_v1 by Brett Beauregard)
 
-## Web Serial Limitations
+## Browser version limits
 
-The "Upload" button uses the Web Serial API to connect to the selected Arduino port. However, due to browser limitations:
-
-* **This tool CANNOT compile the generated C++ code.**
-* **This tool CANNOT directly upload (flash) the code to the Arduino board.**
-
-**Workflow:**
-
-1.  Use ExoBlocks to create your program with blocks.
-2.  Click "Upload" to generate the code and verify the connection.
-3.  Copy the generated code from the code preview area (or the browser's developer console).
-4.  Paste the code into the Arduino IDE or save it as an `.ino` file for use with the Arduino CLI.
-5.  Use the Arduino IDE or CLI to compile and upload the code to your connected board.
+The browser version cannot compile or upload. Use **Export** to save the `.ino` file (or copy the code from the preview) and upload it with the Arduino IDE or Arduino CLI, or use the desktop app.
 
 ## Future Plans (Ideas)
 
 * Improve UI/UX.
 * Add more sensor and actuator blocks.
-* Implement a Serial Monitor feature using Web Serial.
-* Explore integration with Arduino CLI via a local agent or Electron wrapper for direct compilation and upload (more advanced).
+* Implement a Serial Monitor.
 
