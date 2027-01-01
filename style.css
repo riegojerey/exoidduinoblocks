@@ -199,15 +199,18 @@ header h1 {
 }
 
 /* --- Blockly Specific Styling --- */
-.blocklyToolboxDiv {
+/* Blockly 12 renamed the toolbox CSS classes (blocklyToolboxDiv -> blocklyToolbox,
+   blocklyTreeRow -> blocklyToolboxCategory, blocklyTreeLabel -> blocklyToolboxCategoryLabel,
+   blocklyTreeSelected -> blocklyToolboxSelected). */
+.blocklyToolbox {
     background-color: var(--secondary-bg);
     border-right: 1px solid var(--border-color);
 }
-.blocklyTreeLabel {
+.blocklyToolboxCategoryLabel {
     color: var(--text-color) !important;
     font-weight: bold;
 }
-.blocklyTreeRow.blocklyTreeSelected {
+.blocklyToolboxCategory.blocklyToolboxSelected {
     background-color: var(--border-color) !important;
 }
 

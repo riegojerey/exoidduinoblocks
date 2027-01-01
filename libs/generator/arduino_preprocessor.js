@@ -23,7 +23,7 @@ Blockly.Blocks['preprocessor_define'] = {
   }
 };
 
-Blockly.Arduino['preprocessor_define'] = function(block) {
+Blockly.Arduino.forBlock['preprocessor_define'] = function(block) {
   var define_name = block.getFieldValue('DEFINE_NAME');
   var define_value = block.getFieldValue('DEFINE_VALUE');
 
@@ -74,7 +74,7 @@ Blockly.Blocks['preprocessor_get_define'] = {
   }
 };
 
-Blockly.Arduino['preprocessor_get_define'] = function(block) {
+Blockly.Arduino.forBlock['preprocessor_get_define'] = function(block) {
   var define_name = block.getFieldValue('DEFINE_NAME');
   if (define_name === "NO_DEFINES_FOUND") {
     return ['/* ERROR: No #define selected */ 0', Blockly.Arduino.ORDER_ATOMIC];

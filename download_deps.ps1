@@ -1,179 +1,47 @@
-# Create all necessary directories
-New-Item -ItemType Directory -Force -Path "libs\blockly"
-New-Item -ItemType Directory -Force -Path "libs\blockly\msg"
-New-Item -ItemType Directory -Force -Path "libs\fontawesome\css"
-New-Item -ItemType Directory -Force -Path "libs\fontawesome\webfonts"
-New-Item -ItemType Directory -Force -Path "libs\prism\themes"
-New-Item -ItemType Directory -Force -Path "libs\prism\components"
-
-# Download Blockly files
-$blocklyVersion = "9.2.0"
-$blocklyFiles = @(
-    "blockly.min.js",
-    "blocks.min.js",
-    "javascript.min.js"
-)
-
-foreach ($file in $blocklyFiles) {
-    $url = "https://cdnjs.cloudflare.com/ajax/libs/blockly/$blocklyVersion/$file"
-    $output = "libs\blockly\$file"
-    Invoke-WebRequest -Uri $url -OutFile $output
-    Write-Host "Downloaded $file"
-}
-
-# Download Blockly language file
-$msgUrl = "https://cdnjs.cloudflare.com/ajax/libs/blockly/$blocklyVersion/msg/en.min.js"
-$msgOutput = "libs\blockly\msg\en.min.js"
-Invoke-WebRequest -Uri $msgUrl -OutFile $msgOutput
-Write-Host "Downloaded msg/en.min.js"
-
-# Download Font Awesome
-$fontAwesomeVersion = "6.0.0"
-$fontAwesomeFiles = @(
-    @{
-        url = "css/all.min.css"
-        output = "libs\fontawesome\css\all.min.css"
-    },
-    @{
-        url = "webfonts/fa-brands-400.woff2"
-        output = "libs\fontawesome\webfonts\fa-brands-400.woff2"
-    },
-    @{
-        url = "webfonts/fa-brands-400.ttf"
-        output = "libs\fontawesome\webfonts\fa-brands-400.ttf"
-    },
-    @{
-        url = "webfonts/fa-regular-400.woff2"
-        output = "libs\fontawesome\webfonts\fa-regular-400.woff2"
-    },
-    @{
-        url = "webfonts/fa-regular-400.ttf"
-        output = "libs\fontawesome\webfonts\fa-regular-400.ttf"
-    },
-    @{
-        url = "webfonts/fa-solid-900.woff2"
-        output = "libs\fontawesome\webfonts\fa-solid-900.woff2"
-    },
-    @{
-        url = "webfonts/fa-solid-900.ttf"
-        output = "libs\fontawesome\webfonts\fa-solid-900.ttf"
-    }
-)
-
-foreach ($file in $fontAwesomeFiles) {
-    $url = "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/$fontAwesomeVersion/$($file.url)"
-    New-Item -ItemType Directory -Force -Path (Split-Path $file.output -Parent)
-    Invoke-WebRequest -Uri $url -OutFile $file.output
-    Write-Host "Downloaded $($file.url)"
-}
-
-# Download Prism files
-$prismVersion = "1.29.0"
-$prismFiles = @(
-    @{
-        url = "themes/prism-okaidia.min.css"
-        output = "libs\prism\themes\prism-okaidia.min.css"
-    },
-    @{
-        url = "components/prism-core.min.js"
-        output = "libs\prism\components\prism-core.min.js"
-    },
-    @{
-        url = "components/prism-clike.min.js"
-        output = "libs\prism\components\prism-clike.min.js"
-    },
-    @{
-        url = "components/prism-cpp.min.js"
-        output = "libs\prism\components\prism-cpp.min.js"
-    }
-)
-
-foreach ($file in $prismFiles) {
-    $url = "https://cdnjs.cloudflare.com/ajax/libs/prism/$prismVersion/$($file.url)"
-    New-Item -ItemType Directory -Force -Path (Split-Path $file.output -Parent)
-    Invoke-WebRequest -Uri $url -OutFile $file.output
-    Write-Host "Downloaded $($file.url)"
-}
-
-# Download Arduino CLI and required packages for offline use
+# Downloads the front-end libraries into libs/ (Blockly, Prism, Font Awesome).
+# The files are already committed; run this only to refresh or change versions.
+# Versions must match what index.html and app.js expect.
 $ErrorActionPreference = "Stop"
 
-$offlineResourcesDir = Join-Path $PSScriptRoot "offline-resources"
-$arduinoCliUrl = "https://downloads.arduino.cc/arduino-cli/arduino-cli_latest_Windows_64bit.zip"
-$arduinoCliPath = Join-Path $offlineResourcesDir "arduino-cli.zip"
-$tempArduinoDir = Join-Path $PSScriptRoot "temp-arduino"
-$tempConfigPath = Join-Path $tempArduinoDir "arduino-cli.yaml"
+$blocklyVersion = "13.5.1"
+$prismVersion = "1.30.0"
+$fontAwesomeVersion = "6.7.2"
+$cdn = "https://cdn.jsdelivr.net/npm"
 
-# Create directories
-New-Item -ItemType Directory -Force -Path $offlineResourcesDir | Out-Null
-New-Item -ItemType Directory -Force -Path $tempArduinoDir | Out-Null
-
-# Download Arduino CLI
-Write-Host "Downloading Arduino CLI..."
-Invoke-WebRequest -Uri $arduinoCliUrl -OutFile $arduinoCliPath
-
-# Extract Arduino CLI to temp directory
-Expand-Archive -Path $arduinoCliPath -DestinationPath $tempArduinoDir -Force
-
-# Create temporary config
-$configContent = @"
-board_manager:
-  additional_urls: []
-daemon:
-  port: "50051"
-directories:
-  data: "$($tempArduinoDir.Replace('\','/'))"
-  downloads: "$((Join-Path $tempArduinoDir 'downloads').Replace('\','/'))"
-  user: "$((Join-Path $tempArduinoDir 'user').Replace('\','/'))"
-logging:
-  file: ""
-  format: "text"
-  level: "info"
-"@
-
-Set-Content -Path $tempConfigPath -Value $configContent
-
-# Initialize Arduino CLI
-$arduinoCli = Join-Path $tempArduinoDir "arduino-cli.exe"
-Write-Host "Initializing Arduino CLI..."
-& $arduinoCli config init --overwrite --config-file $tempConfigPath
-& $arduinoCli core update-index --config-file $tempConfigPath
-
-# Install required board packages
-$requiredBoards = @(
-    "arduino:avr",
-    "arduino:megaavr"
-)
-
-foreach ($board in $requiredBoards) {
-    Write-Host "Installing board package: $board"
-    & $arduinoCli core install $board --config-file $tempConfigPath
+function Get-File($url, $output) {
+    New-Item -ItemType Directory -Force -Path (Split-Path $output -Parent) | Out-Null
+    Invoke-WebRequest -Uri $url -OutFile $output
+    Write-Host "Downloaded $url"
 }
 
-# Install required libraries
-$requiredLibraries = @(
-    "Servo",
-    "Stepper",
-    "Wire",
-    "SPI",
-    "EEPROM",
-    "Firmata"
+# Blockly: core + standard blocks (blockly.min.js), English messages, and media.
+# app.js sets `media: 'libs/blockly/media/'` so icons and sounds load offline.
+Get-File "$cdn/blockly@$blocklyVersion/blockly.min.js" "libs\blockly\blockly.min.js"
+Get-File "$cdn/blockly@$blocklyVersion/msg/en.js" "libs\blockly\en.min.js"
+Get-File "$cdn/blockly@$blocklyVersion/LICENSE" "libs\blockly\LICENSE"
+$blocklyMedia = @(
+    "1x1.gif", "click.mp3", "delete-icon.svg", "delete.mp3", "disconnect.mp3", "drop.mp3",
+    "dropdown-arrow.svg", "foldout-icon.svg", "handclosed.cur", "handdelete.cur", "handopen.cur",
+    "pilcrow.png", "quote0.png", "quote1.png", "resize-handle.svg", "sprites.svg"
 )
-
-foreach ($lib in $requiredLibraries) {
-    Write-Host "Installing library: $lib"
-    & $arduinoCli lib install $lib --config-file $tempConfigPath
+foreach ($file in $blocklyMedia) {
+    Get-File "$cdn/blockly@$blocklyVersion/media/$file" "libs\blockly\media\$file"
 }
 
-# Copy installed packages and libraries to offline-resources
-$offlineBoardsDir = Join-Path $offlineResourcesDir "boards"
-$offlineLibsDir = Join-Path $offlineResourcesDir "libraries"
+# Prism: prism-cpp extends prism-c, so both are needed.
+foreach ($file in @("components/prism-core.min.js", "components/prism-clike.min.js",
+                    "components/prism-c.min.js", "components/prism-cpp.min.js",
+                    "themes/prism-okaidia.min.css")) {
+    Get-File "$cdn/prismjs@$prismVersion/$file" ("libs\prism\" + $file.Replace('/', '\'))
+}
 
-Write-Host "Copying installed resources to offline directory..."
-Copy-Item -Path (Join-Path $tempArduinoDir "packages") -Destination $offlineBoardsDir -Recurse -Force
-Copy-Item -Path (Join-Path $tempArduinoDir "libraries") -Destination $offlineLibsDir -Recurse -Force
+# Font Awesome Free
+Get-File "$cdn/@fortawesome/fontawesome-free@$fontAwesomeVersion/css/all.min.css" "libs\fontawesome\css\all.min.css"
+Get-File "$cdn/@fortawesome/fontawesome-free@$fontAwesomeVersion/LICENSE.txt" "libs\fontawesome\LICENSE.txt"
+foreach ($font in @("fa-brands-400", "fa-regular-400", "fa-solid-900", "fa-v4compatibility")) {
+    foreach ($ext in @("woff2", "ttf")) {
+        Get-File "$cdn/@fortawesome/fontawesome-free@$fontAwesomeVersion/webfonts/$font.$ext" "libs\fontawesome\webfonts\$font.$ext"
+    }
+}
 
-# Clean up temp directory
-Remove-Item -Path $tempArduinoDir -Recurse -Force
-
-Write-Host "Dependencies downloaded successfully!" 
+Write-Host "Front-end libraries downloaded. Arduino CLI and its cores are set up by setup.ps1."

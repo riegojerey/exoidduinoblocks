@@ -9,7 +9,7 @@ if (typeof Blockly === 'undefined' || !Blockly.Arduino) {
     throw new Error('Blockly or Blockly.Arduino is not loaded!');
 }
 
-Blockly.Arduino['encoder_init'] = function(block) {
+Blockly.Arduino.forBlock['encoder_init'] = function(block) {
   // Get the actual variable object, not just the ID
   var variable = Blockly.Variables.getVariable(block.workspace, block.getFieldValue('ENCODER_VAR'));
   // Use the clean variable name directly from the variable object
@@ -43,7 +43,7 @@ Blockly.Arduino['encoder_init'] = function(block) {
   return ''; // This block only defines things
 };
 
-Blockly.Arduino['encoder_read'] = function(block) {
+Blockly.Arduino.forBlock['encoder_read'] = function(block) {
   // Get the actual variable object, not just the ID
   var variable = Blockly.Variables.getVariable(block.workspace, block.getFieldValue('ENCODER_VAR'));
   // Use the clean variable name directly from the variable object
@@ -67,7 +67,7 @@ Blockly.Arduino['encoder_read'] = function(block) {
   return [code, Blockly.Arduino.ORDER_UNARY_POSTFIX]; // Member access/function call
 };
 
-Blockly.Arduino['encoder_write'] = function(block) {
+Blockly.Arduino.forBlock['encoder_write'] = function(block) {
   // Get the actual variable object, not just the ID
   var variable = Blockly.Variables.getVariable(block.workspace, block.getFieldValue('ENCODER_VAR'));
   // Use the clean variable name directly from the variable object

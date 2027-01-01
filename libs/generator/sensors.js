@@ -9,7 +9,7 @@ if (typeof Blockly === 'undefined' || !Blockly.Arduino) {
     throw new Error('Blockly or Blockly.Arduino is not loaded!');
 }
 
-Blockly.Arduino['sensor_light_condition'] = function(block) {
+Blockly.Arduino.forBlock['sensor_light_condition'] = function(block) {
   var pin = block.getFieldValue('PIN') || 'A0';
   var state = block.getFieldValue('STATE');
   // pinMode is not required for analog inputs
@@ -26,7 +26,7 @@ Blockly.Arduino['sensor_light_condition'] = function(block) {
   return [code, Blockly.Arduino.ORDER_RELATIONAL];
 };
 
-Blockly.Arduino['sensor_light_value'] = function(block) {
+Blockly.Arduino.forBlock['sensor_light_value'] = function(block) {
   var pin = block.getFieldValue('PIN') || 'A0';
   // pinMode is not required for analog inputs
   var code = `analogRead(${pin})`;
@@ -34,7 +34,7 @@ Blockly.Arduino['sensor_light_value'] = function(block) {
   return [code, Blockly.Arduino.ORDER_ATOMIC];
 };
 
-Blockly.Arduino['sensor_potentiometer'] = function(block) {
+Blockly.Arduino.forBlock['sensor_potentiometer'] = function(block) {
   var pin = block.getFieldValue('PIN') || 'A0';
   var unit = block.getFieldValue('UNIT');
   // pinMode is not required for analog inputs

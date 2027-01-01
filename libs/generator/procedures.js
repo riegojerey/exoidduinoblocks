@@ -11,13 +11,13 @@ if (typeof Blockly === 'undefined' || !Blockly.Arduino) {
 // Note: Blockly.Arduino.getProcedureDef is defined in arduino_generator_init.js
 // because it's referenced by multiple procedure blocks.
 
-Blockly.Arduino['procedures_defnoreturn'] = Blockly.Arduino.getProcedureDef;
-Blockly.Arduino['procedures_defreturn'] = Blockly.Arduino.getProcedureDef;
+Blockly.Arduino.forBlock['procedures_defnoreturn'] = Blockly.Arduino.getProcedureDef;
+Blockly.Arduino.forBlock['procedures_defreturn'] = Blockly.Arduino.getProcedureDef;
 
-Blockly.Arduino['procedures_callnoreturn'] = function(block) {
+Blockly.Arduino.forBlock['procedures_callnoreturn'] = function(block) {
     var funcName = Blockly.Arduino.nameDB_.getName(block.getFieldValue('NAME'), Blockly.PROCEDURE_CATEGORY_NAME);
     var args = [];
-    var variables = block.getVars();
+    var variables = block.getVarModels();
     for (var i = 0; i < variables.length; i++) {
         args[i] = Blockly.Arduino.valueToCode(block, 'ARG' + i, Blockly.Arduino.ORDER_COMMA) || 'null';
     }
@@ -25,10 +25,10 @@ Blockly.Arduino['procedures_callnoreturn'] = function(block) {
     return code;
 };
 
-Blockly.Arduino['procedures_callreturn'] = function(block) {
+Blockly.Arduino.forBlock['procedures_callreturn'] = function(block) {
     var funcName = Blockly.Arduino.nameDB_.getName(block.getFieldValue('NAME'), Blockly.PROCEDURE_CATEGORY_NAME);
     var args = [];
-    var variables = block.getVars();
+    var variables = block.getVarModels();
     for (var i = 0; i < variables.length; i++) {
         args[i] = Blockly.Arduino.valueToCode(block, 'ARG' + i, Blockly.Arduino.ORDER_COMMA) || 'null';
     }
@@ -36,7 +36,7 @@ Blockly.Arduino['procedures_callreturn'] = function(block) {
     return [code, Blockly.Arduino.ORDER_UNARY_POSTFIX]; // Function call order
 };
 
-Blockly.Arduino['procedures_ifreturn'] = function(block) {
+Blockly.Arduino.forBlock['procedures_ifreturn'] = function(block) {
     var condition = Blockly.Arduino.valueToCode(block, 'CONDITION', Blockly.Arduino.ORDER_NONE) || 'false';
     var code = 'if (' + condition + ') {\n';
     if (block.hasReturnValue_) {
@@ -64,7 +64,7 @@ Blockly.Blocks['custom_return_statement'] = {
   }
 };
 
-Blockly.Arduino['custom_return_statement'] = function(block) {
+Blockly.Arduino.forBlock['custom_return_statement'] = function(block) {
   return 'return;\n';
 };
 
@@ -73,7 +73,7 @@ Blockly.Blocks['custom_return_value_statement'] = {
   init: function() {
     this.appendValueInput("VALUE")
         .setCheck(null) // Allow any type to be returned
-        .setAlign(Blockly.ALIGN_RIGHT)
+        .setAlign(Blockly.inputs.Align.RIGHT)
         .appendField("return value");
     this.setPreviousStatement(true, null);
     // No next statement because return exits the function.
@@ -86,7 +86,7 @@ Blockly.Blocks['custom_return_value_statement'] = {
   }
 };
 
-Blockly.Arduino['custom_return_value_statement'] = function(block) {
+Blockly.Arduino.forBlock['custom_return_value_statement'] = function(block) {
   var value = Blockly.Arduino.valueToCode(block, 'VALUE', Blockly.Arduino.ORDER_NONE) || '0';
   return 'return ' + value + ';\n';
 };
@@ -101,7 +101,7 @@ Blockly.Blocks['test_procedures_block'] = {
   }
 };
 
-Blockly.Arduino['test_procedures_block'] = function(block) {
+Blockly.Arduino.forBlock['test_procedures_block'] = function(block) {
   return '// Test block from procedures.js\n';
 };
 console.log("Procedures.js: test_procedures_block defined."); // Log to confirm execution

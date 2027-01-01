@@ -23,7 +23,7 @@ function getCleanStepperVarName(block, fieldName) {
 }
 
 
-Blockly.Arduino['stepper_setup_2pin'] = function(block) {
+Blockly.Arduino.forBlock['stepper_setup_2pin'] = function(block) {
   // Get the user-chosen variable name correctly
   var userVariableName = Blockly.Variables.getVariable(block.workspace, block.getFieldValue('STEPPER_VAR'))?.name;
   if (!userVariableName) { return '// ERROR: Stepper variable not found!\n'; }
@@ -44,7 +44,7 @@ Blockly.Arduino['stepper_setup_2pin'] = function(block) {
   return '';
 };
 
-Blockly.Arduino['stepper_setup_4pin'] = function(block) {
+Blockly.Arduino.forBlock['stepper_setup_4pin'] = function(block) {
   var userVariableName = Blockly.Variables.getVariable(block.workspace, block.getFieldValue('STEPPER_VAR'))?.name;
    if (!userVariableName) { return '// ERROR: Stepper variable not found!\n'; }
   var variable_stepper_var = userVariableName.replace(/[^a-zA-Z0-9_]/g, '_'); // Clean for C++
@@ -68,12 +68,13 @@ Blockly.Arduino['stepper_setup_4pin'] = function(block) {
 };
 
 
-Blockly.Arduino['stepper_set_speed'] = function(block) {
+Blockly.Arduino.forBlock['stepper_set_speed'] = function(block) {
   var userVariableName = Blockly.Variables.getVariable(block.workspace, block.getFieldValue('STEPPER_VAR'))?.name;
    if (!userVariableName) { return '// ERROR: Stepper variable not found!\n'; }
   var variable_stepper_var = userVariableName.replace(/[^a-zA-Z0-9_]/g, '_'); // Clean for C++
 
-  var speed = Blockly.Arduino.valueToCode(block, 'SPEED', Blockly.Arduino.ORDER_ATOMIC) || '60';
+  // SPEED is a number field on this block, not a value input.
+  var speed = String(Number(block.getFieldValue('SPEED')) || 60);
 
    // Ensure the init block's definition exists (safety check)
    if (!Blockly.Arduino.definitions_['var_stepper_' + variable_stepper_var]) {
@@ -84,7 +85,7 @@ Blockly.Arduino['stepper_set_speed'] = function(block) {
   return `${variable_stepper_var}.setSpeed(${speed});\n`;
 };
 
-Blockly.Arduino['stepper_step'] = function(block) {
+Blockly.Arduino.forBlock['stepper_step'] = function(block) {
   var userVariableName = Blockly.Variables.getVariable(block.workspace, block.getFieldValue('STEPPER_VAR'))?.name;
    if (!userVariableName) { return '// ERROR: Stepper variable not found!\n'; }
   var variable_stepper_var = userVariableName.replace(/[^a-zA-Z0-9_]/g, '_'); // Clean for C++

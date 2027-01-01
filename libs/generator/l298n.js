@@ -28,7 +28,7 @@ function handleGeneratorError(block, error) {
 }
 
 // Generator for the L298N Attach/Setup Block
-Blockly.Arduino['l298n_attach'] = function(block) {
+Blockly.Arduino.forBlock['l298n_attach'] = function(block) {
     try {
         var userVariableName = Blockly.Variables.getVariable(block.workspace, block.getFieldValue('VAR'))?.name;
         if (!userVariableName) { return '// ERROR: L298N variable not found!\n'; }
@@ -75,7 +75,7 @@ Blockly.Arduino['l298n_attach'] = function(block) {
 };
 
 // Generator for the L298N Set Direction Block
-Blockly.Arduino['l298n_set_direction'] = function(block) {
+Blockly.Arduino.forBlock['l298n_set_direction'] = function(block) {
     try {
         var userVariableName = Blockly.Variables.getVariable(block.workspace, block.getFieldValue('VAR'))?.name;
         if (!userVariableName) { return '// ERROR: L298N variable not found!\n'; }
@@ -122,7 +122,7 @@ Blockly.Arduino['l298n_set_direction'] = function(block) {
 };
 
 // Generator for the L298N Set Speed Block
-Blockly.Arduino['l298n_set_speed'] = function(block) {
+Blockly.Arduino.forBlock['l298n_set_speed'] = function(block) {
     try {
         var userVariableName = Blockly.Variables.getVariable(block.workspace, block.getFieldValue('VAR'))?.name;
         if (!userVariableName) { return '// ERROR: L298N variable not found!\n'; }

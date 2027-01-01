@@ -12,12 +12,12 @@ function initializeArduinoGenerator() {
     if (typeof Blockly === 'undefined') {
         throw new Error('Blockly core not loaded before arduino_generator_init.js!');
     }
-    if (typeof Blockly.Generator === 'undefined') {
-        throw new Error('Blockly.Generator not loaded! Make sure blockly_compressed.js is loaded first.');
+    if (typeof Blockly.CodeGenerator === 'undefined') {
+        throw new Error('Blockly.CodeGenerator not loaded! Make sure libs/blockly/blockly.min.js is loaded first.');
     }
 
     // Create Arduino generator as a proper Generator instance
-    Blockly.Arduino = new Blockly.Generator('Arduino');
+    Blockly.Arduino = new Blockly.CodeGenerator('Arduino');
 
     // Add reserved words for Arduino
     Blockly.Arduino.addReservedWords(
@@ -257,14 +257,16 @@ function initializeArduinoGenerator() {
         if (Blockly.Arduino.STATEMENT_PREFIX) { xfix1 += Blockly.Arduino.STATEMENT_PREFIX.replace(/%1/g, '\'' + block.id + '\''); }
         if (Blockly.Arduino.INFINITE_LOOP_TRAP) { xfix1 += Blockly.Arduino.INFINITE_LOOP_TRAP.replace(/%1/g, '\'' + block.id + '\''); }
         var branch = Blockly.Arduino.statementToCode(block, 'STACK');
-        var returnValue = Blockly.Arduino.valueToCode(block, 'RETURN', Blockly.Arduino.ORDER_NONE) || '';
+        // procedures_defnoreturn has no RETURN input; Blockly >= 11 throws on missing inputs.
+        var returnValue = block.getInput('RETURN') ? (Blockly.Arduino.valueToCode(block, 'RETURN', Blockly.Arduino.ORDER_NONE) || '') : '';
         var xfix2 = '';
         if (branch && returnValue) { xfix2 = xfix1; }
         if (returnValue) { returnValue = '  return ' + returnValue + ';\n'; }
         var args = [];
-        var variables = block.getVars();
+        // Block.getVars() was removed in Blockly 13; getVarModels() is the replacement.
+        var variables = block.getVarModels();
         for (var i = 0; i < variables.length; i++) {
-            args[i] = 'double ' + Blockly.Arduino.nameDB_.getName(variables[i], Blockly.VARIABLE_CATEGORY_NAME || Blockly.Variables.NAME_TYPE);
+            args[i] = 'double ' + Blockly.Arduino.nameDB_.getName(variables[i].getId(), Blockly.Names.NameType.VARIABLE);
         }
         var returnType = returnValue ? 'double' : 'void';
         var code = returnType + ' ' + funcName + '(' + args.join(', ') + ') {\n' + xfix1 + branch + xfix2 + returnValue + '}';
@@ -409,27 +411,27 @@ function initializeArduinoGenerator() {
     // };
 
     // Add basic math block generators
-    Blockly.Arduino['math_number'] = function(block) {
+    Blockly.Arduino.forBlock['math_number'] = function(block) {
         const code = String(Number(block.getFieldValue('NUM')));
         return [code, Blockly.Arduino.ORDER_ATOMIC];
     };
 
     // Add time block generators
-    Blockly.Arduino['time_delay'] = function(block) {
+    Blockly.Arduino.forBlock['time_delay'] = function(block) {
         const delay = Blockly.Arduino.valueToCode(block, 'DELAY_TIME_MILI', Blockly.Arduino.ORDER_ATOMIC);
         return `delay(${delay});\n`;
     };
 
-    Blockly.Arduino['time_delaymicros'] = function(block) {
+    Blockly.Arduino.forBlock['time_delaymicros'] = function(block) {
         const delay = Blockly.Arduino.valueToCode(block, 'DELAY_TIME_MICRO', Blockly.Arduino.ORDER_ATOMIC);
         return `delayMicroseconds(${delay});\n`;
     };
 
-    Blockly.Arduino['time_millis'] = function(block) {
+    Blockly.Arduino.forBlock['time_millis'] = function(block) {
         return ['millis()', Blockly.Arduino.ORDER_ATOMIC];
     };
 
-    Blockly.Arduino['time_micros'] = function(block) {
+    Blockly.Arduino.forBlock['time_micros'] = function(block) {
         return ['micros()', Blockly.Arduino.ORDER_ATOMIC];
     };
 
@@ -441,7 +443,7 @@ function initializeArduinoGenerator() {
 } // End of initializeArduinoGenerator function definition
 
 // --- Call the Initializer ---
-if (typeof Blockly !== 'undefined' && typeof Blockly.Generator !== 'undefined') {
+if (typeof Blockly !== 'undefined' && typeof Blockly.CodeGenerator !== 'undefined') {
     initializeArduinoGenerator();
 } else {
     console.warn("Blockly core not ready when init script ran, delaying Arduino generator initialization until window load.");

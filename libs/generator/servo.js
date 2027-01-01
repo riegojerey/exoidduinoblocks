@@ -16,7 +16,7 @@ if (typeof Blockly === 'undefined' || !Blockly.Arduino) {
 
 
 // Attach block
-Blockly.Arduino['servo_attach'] = function(block) {
+Blockly.Arduino.forBlock['servo_attach'] = function(block) {
   // Get the variable object using the field value (which is the variable ID)
   var variable = Blockly.Variables.getVariable(block.workspace, block.getFieldValue('SERVO_VAR'));
   if (!variable) { return '// ERROR: Servo variable not found!\n'; }
@@ -41,7 +41,7 @@ Blockly.Arduino['servo_attach'] = function(block) {
 };
 
 // Detach block
-Blockly.Arduino['servo_detach'] = function(block) {
+Blockly.Arduino.forBlock['servo_detach'] = function(block) {
   var variable = Blockly.Variables.getVariable(block.workspace, block.getFieldValue('SERVO_VAR'));
   if (!variable) { return '// ERROR: Servo variable not found!\n'; }
   var userVariableName = variable.name;
@@ -57,7 +57,7 @@ Blockly.Arduino['servo_detach'] = function(block) {
 };
 
 // Write block
-Blockly.Arduino['servo_write'] = function(block) {
+Blockly.Arduino.forBlock['servo_write'] = function(block) {
   var variable = Blockly.Variables.getVariable(block.workspace, block.getFieldValue('SERVO_VAR'));
    if (!variable) { return '// ERROR: Servo variable not found!\n'; }
   var userVariableName = variable.name;
@@ -77,7 +77,7 @@ Blockly.Arduino['servo_write'] = function(block) {
 };
 
 // Read block
-Blockly.Arduino['servo_read'] = function(block) {
+Blockly.Arduino.forBlock['servo_read'] = function(block) {
   var variable = Blockly.Variables.getVariable(block.workspace, block.getFieldValue('SERVO_VAR'));
    if (!variable) { return ['/* ERROR: Servo variable not found! */ 0', Blockly.Arduino.ORDER_ATOMIC]; }
   var userVariableName = variable.name;
