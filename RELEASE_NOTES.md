@@ -6,7 +6,7 @@
 - Examples menu: Blink, Button and LED, Potentiometer dimmer, Servo sweep, Night light, Obstacle-avoiding robot, Serial counter.
 - Block search ("Find a block").
 - Copy code button, keyboard shortcuts (Ctrl+S save, Ctrl+U upload).
-- More boards: Arduino Nano with the new bootloader, Leonardo, Nano Every.
+- More boards: Arduino Nano with the new bootloader, Leonardo.
 
 ### Fixed
 - Servo, L298N, stepper, encoder and ultrasonic blocks started on pin 0, the USB serial line. They now default to usable pins (servo 9, L298N 5/4/7 and 6/8/12, encoder 2/3, ultrasonic 10/11, stepper 8-11).

@@ -30,7 +30,7 @@ ExoBlocks is a web-based visual programming environment for Arduino, making it e
 - 🖥️ **Serial Monitor**: in the desktop app, and in Chrome or Edge through Web Serial
 - 📚 **Examples**: Blink, button and LED, potentiometer dimmer, servo sweep, night light, obstacle-avoiding robot, serial counter
 - 🔎 **Block search**, undo and redo, copy code, export `.ino`, save and open projects
-- 🧩 **Boards**: Arduino Uno, Nano (new and old bootloader), Mega 2560, Leonardo, Nano Every
+- 🧩 **Boards**: Arduino Uno, Nano (new and old bootloader), Mega 2560, Leonardo
 
 ## 🌟 From Simple to Complex
 
@@ -72,7 +72,7 @@ cd exoidduinoblocks
 powershell -ExecutionPolicy Bypass -File .\setup.ps1
 ```
 
-`setup.ps1` installs the npm packages from `package-lock.json`, downloads Arduino CLI (pinned version, checksum verified) into `arduino-data/`, installs the `arduino:avr` and `arduino:megaavr` cores and the libraries the blocks use into `arduino-data/`, and builds the installer and the portable EXE into `dist/`.
+`setup.ps1` installs the npm packages from `package-lock.json`, downloads Arduino CLI (pinned version, checksum verified) into `arduino-data/`, installs the `arduino:avr` core and the libraries the blocks use into `arduino-data/`, and builds the installer and the portable EXE into `dist/`.
 
 For development, after `setup.ps1` has prepared `arduino-data/` once, run `npm start`.
 
@@ -164,7 +164,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ## Dependencies
 
 * **Front end** (committed in `libs/`): Blockly 13.5.1, Prism 1.30.0, Font Awesome Free 6.7.2.
-* **Desktop app**: Electron 45, serialport 13, electron-builder 26, Arduino CLI 1.6.1 with the `arduino:avr` and `arduino:megaavr` cores.
+* **Desktop app**: Electron 45, serialport 13, electron-builder 26, Arduino CLI 1.6.1 with the `arduino:avr` core.
 * **Arduino libraries** used by the generated code (installed into the desktop app by `setup.ps1`; install them yourself in the Arduino IDE when you export code):
     * `NewPing` (Ultrasonic Sensor)
     * `Servo`
@@ -178,7 +178,7 @@ The browser version cannot compile or upload. Use **Export .ino** (or **Copy**) 
 
 ## Future Plans (Ideas)
 
-* ESP32 support (its toolchain is several hundred MB, so it would be an optional download).
+* Nano Every and ESP32 support. Each needs its own compiler (about 200 MB installed for Nano Every, several hundred MB for ESP32), so they should be optional downloads rather than part of the installer.
 * More sensor and actuator blocks (DHT11/22, I2C LCD, NeoPixel).
 * A code signing certificate for the Windows installer.
 
