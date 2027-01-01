@@ -50,7 +50,7 @@ Blockly.Arduino['controls_for'] = function(block) {
       else { code += variable0 + ' >= ' + argument1 + '; '; }
       code += variable0 + ' += ' + (up ? step : -step) + ') {\n' + branch + '}\n';
   } else {
-      code += 'for (' + variable0 + ' = ' + argument0 + '; ' +
+      code += 'for (int ' + variable0 + ' = ' + argument0 + '; ' +
           variable0 + (up ? ' <= ' : ' >= ') + argument1 + '; ' +
           variable0;
       if (step == 1) { code += (up ? '++' : '--'); }

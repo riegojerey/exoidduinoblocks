@@ -45,7 +45,15 @@ function initializeArduinoGenerator() {
     Blockly.Arduino.ORDER_LOGICAL_OR = 12;
     Blockly.Arduino.ORDER_CONDITIONAL = 13;
     Blockly.Arduino.ORDER_ASSIGNMENT = 14;
+    Blockly.Arduino.ORDER_COMMA = 15;
     Blockly.Arduino.ORDER_NONE = 99;
+    // Aliases used by individual block generators. Without them valueToCode()
+    // receives `undefined` as the order and throws, which aborted code
+    // generation for the whole workspace (math_map, math_remainder, ...).
+    Blockly.Arduino.ORDER_FUNCTION_CALL = Blockly.Arduino.ORDER_UNARY_POSTFIX;
+    Blockly.Arduino.ORDER_LOGICAL_NOT = Blockly.Arduino.ORDER_UNARY_PREFIX;
+    Blockly.Arduino.ORDER_MODULUS = Blockly.Arduino.ORDER_MULTIPLICATIVE;
+    Blockly.Arduino.ORDER_ADDITION = Blockly.Arduino.ORDER_ADDITIVE;
 
     /**
      * Initialize the database of variable names.
@@ -178,8 +186,15 @@ function initializeArduinoGenerator() {
         var variablesCode = variables.join('\n'); // Join variables with newlines
         var definitionsCode = definitions.join('\n\n');
         var functionsCode = functions.join('\n\n');
-        var setupCode = setups.map(s => '  ' + s.trim()).join('\n');
-        var loopCode = code ? code.split('\n').map(line => '  ' + line.trim()).filter(line => line.trim() !== '').join('\n') : '';
+        // Dedent each setup entry, then indent it one level inside setup(), so
+        // nested statements keep their structure and flat multi-line entries line up.
+        var indentBlock = function(text) {
+            var lines = text.replace(/\s+$/, '').split('\n').filter(line => line.trim() !== '');
+            var minIndent = Math.min.apply(null, lines.map(line => line.match(/^ */)[0].length));
+            return lines.map(line => '  ' + line.slice(minIndent)).join('\n');
+        };
+        var setupCode = setups.filter(s => s && s.trim() !== '').map(indentBlock).join('\n');
+        var loopCode = code ? indentBlock(code) : '';
 
         // Ensure Arduino.h is included
         if (!includesCode.includes('#include <Arduino.h>')) {

@@ -29,7 +29,7 @@ Blockly.Arduino['servo_attach'] = function(block) {
   var pin = block.getFieldValue('PIN');
 
   // Include the Servo library header
-  Blockly.Arduino.definitions_['include_servo'] = '#include <Servo.h>';
+  Blockly.Arduino.includes_['include_servo'] = '#include <Servo.h>';
 
   // Declare the Servo object instance using the clean variable name
   Blockly.Arduino.definitions_['var_servo_' + cleanVarName] = `Servo ${servoObjName};`;

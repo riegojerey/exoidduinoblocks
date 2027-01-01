@@ -42,7 +42,7 @@ Blockly.Arduino['pid_create'] = function(block) {
     // Add variable declaration
     Blockly.Arduino.definitions_['var_pid_' + variable] = 
         `double ${variable}_input, ${variable}_output, ${variable}_setpoint;\n` +
-        `PID ${variable}(${variable}_input, ${variable}_output, ${variable}_setpoint, ${kp}, ${ki}, ${kd}, DIRECT);`;
+        `PID ${variable}(&${variable}_input, &${variable}_output, &${variable}_setpoint, ${kp}, ${ki}, ${kd}, DIRECT);`;
 
     // Add setup code
     Blockly.Arduino.setups_['setup_pid_' + variable] = 

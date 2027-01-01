@@ -22,7 +22,7 @@ Blockly.Arduino['encoder_init'] = function(block) {
   var dropdown_dt_pin = block.getFieldValue('DT_PIN');
   
   // Add the include for the library
-  Blockly.Arduino.definitions_['include_encoder'] = '#include <Encoder.h>';
+  Blockly.Arduino.includes_['include_encoder'] = '#include <Encoder.h>';
   
   // Define the Encoder object instance
   // Use the sanitized variable name
@@ -57,7 +57,7 @@ Blockly.Arduino['encoder_read'] = function(block) {
     console.warn(`Encoder read block used for '${variable_encoder_var}' but its setup definition was not found. Code generation might fail.`);
     
     // Create a fallback definition if possible
-    Blockly.Arduino.definitions_['include_encoder'] = '#include <Encoder.h>';
+    Blockly.Arduino.includes_['include_encoder'] = '#include <Encoder.h>';
     Blockly.Arduino.definitions_['var_encoder_' + clean_var_name] =
       `Encoder ${clean_var_name}(2, 3); // WARNING: Default pins, initialize encoder properly`;
   }
@@ -83,7 +83,7 @@ Blockly.Arduino['encoder_write'] = function(block) {
     console.warn(`Encoder write block used for '${variable_encoder_var}' but its setup definition was not found. Code generation might fail.`);
     
     // Create a fallback definition if possible
-    Blockly.Arduino.definitions_['include_encoder'] = '#include <Encoder.h>';
+    Blockly.Arduino.includes_['include_encoder'] = '#include <Encoder.h>';
     Blockly.Arduino.definitions_['var_encoder_' + clean_var_name] =
       `Encoder ${clean_var_name}(2, 3); // WARNING: Default pins, initialize encoder properly`;
   }
