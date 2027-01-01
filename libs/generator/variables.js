@@ -50,7 +50,7 @@ Blockly.Blocks['variables_set'] = {
 };
 
 // Generator for variables_set block
-Blockly.Arduino['variables_set'] = function(block) {
+Blockly.Arduino.forBlock['variables_set'] = function(block) {
     var value = Blockly.Arduino.valueToCode(block, 'VALUE', Blockly.Arduino.ORDER_ASSIGNMENT) || '0';
     var varName = block.getField('VAR').getText();
     var varType = block.getFieldValue('TYPE');
@@ -158,13 +158,13 @@ Blockly.Arduino['variables_set'] = function(block) {
 };
 
 // Variables get block
-Blockly.Arduino['variables_get'] = function(block) {
+Blockly.Arduino.forBlock['variables_get'] = function(block) {
     var varName = block.getField('VAR').getText();
     return [varName, Blockly.Arduino.ORDER_ATOMIC];
 };
 
 // Variables change block
-Blockly.Arduino['variables_change'] = function(block) {
+Blockly.Arduino.forBlock['variables_change'] = function(block) {
     var argument0 = Blockly.Arduino.valueToCode(block, 'DELTA', Blockly.Arduino.ORDER_ADDITION) || '0';
     var varName = block.getField('VAR').getText();
     
@@ -256,7 +256,7 @@ Blockly.Blocks['variables_set_expression'] = {
 };
 
 // Generator for variables_set_expression block
-Blockly.Arduino['variables_set_expression'] = function(block) {
+Blockly.Arduino.forBlock['variables_set_expression'] = function(block) {
     var expression = Blockly.Arduino.valueToCode(block, 'EXPRESSION', Blockly.Arduino.ORDER_ASSIGNMENT) || '0';
     var varName = block.getField('VAR').getText();
     

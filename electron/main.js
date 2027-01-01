@@ -1,9 +1,9 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, shell } = require('electron');
 const path = require('path');
 const { SerialPort } = require('serialport');
 const { ReadlineParser } = require('@serialport/parser-readline');
 const fs = require('fs');
-const { execSync, spawn } = require('child_process');
+const { execFileSync, spawn } = require('child_process');
 const os = require('os');
 const log = require('electron-log');
 
@@ -36,6 +36,20 @@ const ARDUINO_DATA_DIR = path.join(RESOURCES_DIR, 'arduino-data');
 const ARDUINO_CLI_PATH = path.join(ARDUINO_DATA_DIR, process.platform === 'win32' ? 'arduino-cli.exe' : 'arduino-cli');
 const ARDUINO_CONFIG_PATH = path.join(ARDUINO_DATA_DIR, 'arduino-cli.yaml');
 const TEMP_SKETCH_DIR = path.join(os.tmpdir(), 'ExoBlocksSketch');
+
+// arduino-cli resolves relative `directories` in arduino-cli.yaml against the
+// current working directory, not the yaml file. Point it at the bundled data
+// explicitly so the cores and libraries shipped in arduino-data are used
+// (instead of the user's own Arduino15 folder). Values already set in the
+// environment win, which lets developers use their own arduino-cli setup.
+function arduinoCliEnv() {
+    return {
+        ...process.env,
+        ARDUINO_DIRECTORIES_DATA: process.env.ARDUINO_DIRECTORIES_DATA || ARDUINO_DATA_DIR,
+        ARDUINO_DIRECTORIES_USER: process.env.ARDUINO_DIRECTORIES_USER || ARDUINO_DATA_DIR,
+        ARDUINO_DIRECTORIES_DOWNLOADS: process.env.ARDUINO_DIRECTORIES_DOWNLOADS || path.join(ARDUINO_DATA_DIR, 'downloads')
+    };
+}
 
 // Add detailed resource path logging
 log.info('-- Resource Paths --');
@@ -129,7 +143,7 @@ function validateFQBNFormat(fqbn) {
     // Updated regex to support both formats: 
     // - arduino:avr:nano 
     // - arduino:avr:nano:cpu=atmega328old
-    const fqbnRegex = /^[a-zA-Z0-9_-]+:[a-zA-Z0-9_-]+:[a-zA-Z0-9_-]+(:[a-zA-Z0-9_-]+=.*)?$/;
+    const fqbnRegex = /^[a-zA-Z0-9_-]+:[a-zA-Z0-9_-]+:[a-zA-Z0-9_-]+(:[a-zA-Z0-9_-]+=[a-zA-Z0-9_.-]+(,[a-zA-Z0-9_-]+=[a-zA-Z0-9_.-]+)*)?$/;
     
     if (fqbnRegex.test(fqbn)) {
         log.info(`FQBN format validated: ${fqbn}`);
@@ -140,16 +154,43 @@ function validateFQBNFormat(fqbn) {
     return false;
 }
 
+// Serial port names come from the renderer; only accept real port names
+// (COM3 on Windows, /dev/ttyUSB0 etc. elsewhere) before passing them on.
+function validatePortPath(portPath) {
+    const valid = typeof portPath === 'string' && (process.platform === 'win32'
+        ? /^COM\d{1,3}$/i.test(portPath)
+        : /^\/dev\/[A-Za-z0-9._:+\/-]+$/.test(portPath) && !portPath.includes(".."));
+    if (!valid) {
+        throw new Error(`Invalid serial port: ${portPath}`);
+    }
+    return portPath;
+}
+
 function createWindow() {
     log.info('Creating main window...');
     const mainWindow = new BrowserWindow({
         width: 1280,
         height: 800,
         webPreferences: {
-            nodeIntegration: true,
-            contextIsolation: false,
-            // enableRemoteModule: true, // Deprecated and potentially insecure
-            preload: path.join(__dirname, 'preload.js') // Recommended: Use a preload script
+            // The renderer gets no Node access; it talks to this process only
+            // through the channels exposed by preload.js.
+            nodeIntegration: false,
+            contextIsolation: true,
+            sandbox: true,
+            preload: path.join(__dirname, 'preload.js')
+        }
+    });
+
+    // Open external links (header icons use target="_blank") in the user's
+    // browser instead of a new app window, and never navigate the app window away.
+    mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+        if (/^https?:\/\//.test(url)) shell.openExternal(url);
+        return { action: 'deny' };
+    });
+    mainWindow.webContents.on('will-navigate', (event, url) => {
+        if (url !== mainWindow.webContents.getURL()) {
+            event.preventDefault();
+            if (/^https?:\/\//.test(url)) shell.openExternal(url);
         }
     });
 
@@ -396,6 +437,7 @@ async function openSerialPort(portPath, options = {}) {
 ipcMain.handle('open-port', async (event, portPath, options) => {
     log.info('Opening port:', portPath, 'with options:', options);
     try {
+        validatePortPath(portPath);
         const port = await openSerialPort(portPath, options);
         
         // Setup parser
@@ -426,15 +468,14 @@ ipcMain.handle('detect-board', async (event, portPath) => {
         if (!portPath) {
             throw new Error('Port path is required');
         }
+        validatePortPath(portPath);
 
-        // Properly quote paths for the command - Use working directory paths!
-        const cliPath = `"${ARDUINO_CLI_PATH}"`; // Already uses global
-        const configPath = `"${ARDUINO_CONFIG_PATH}"`; // Already uses global
-        
-        log.info('Executing board detection command...', { cliPath, configPath });
+        log.info('Executing board detection command...', { cliPath: ARDUINO_CLI_PATH, configPath: ARDUINO_CONFIG_PATH });
         
         try {
-            const result = execSync(`${cliPath} board list --config-file ${configPath} --format json`, {
+            const result = execFileSync(ARDUINO_CLI_PATH, ['board', 'list', '--config-file', ARDUINO_CONFIG_PATH, '--format', 'json'], {
+                cwd: ARDUINO_DATA_DIR,
+                env: arduinoCliEnv(),
                 timeout: 10000 // 10 second timeout
             }).toString();
             
@@ -452,13 +493,16 @@ ipcMain.handle('detect-board', async (event, portPath) => {
                 log.info('Board list command returned empty result.');
             }
             
-            // Handle both array and object responses (though CLI usually returns array)
-            const boardList = Array.isArray(boards) ? boards : (boards ? [boards] : []); // Ensure boardList is always an array
+            // arduino-cli >= 1.0 returns { detected_ports: [...] }; older versions returned an array.
+            const boardList = Array.isArray(boards) ? boards
+                : (boards && Array.isArray(boards.detected_ports)) ? boards.detected_ports
+                : (boards ? [boards] : []);
             
             // Find the board associated with the specific port
             const detectedBoardInfo = boardList.find(b => b.port?.address === portPath);
 
-            if (!detectedBoardInfo) {
+            // Clones (CH340/FTDI) show up as a port without matching_boards: fall back to the VID/PID guess.
+            if (!detectedBoardInfo || !(detectedBoardInfo.matching_boards && detectedBoardInfo.matching_boards.length)) {
                 log.info('No matching board found directly for port:', portPath, 'Checking VID/PID...');
                 
                 // Attempt to get port details from serialport listing again if needed
@@ -537,35 +581,37 @@ ipcMain.handle('detect-board', async (event, portPath) => {
     }
 });
 
-// Add this helper function for running commands asynchronously
-function runCommandAsync(command, options = {}) {
+// Run a program with an argument list (no shell, so paths with spaces and
+// renderer-supplied values cannot break or inject into the command line).
+function runCommandAsync(file, args, options = {}) {
     return new Promise((resolve, reject) => {
-        log.info(`Running command asynchronously: ${command}`);
+        log.info(`Running command asynchronously: ${file} ${args.join(' ')}`);
         
-        // Don't try to parse the command - use simple shell execution instead
-        const process = spawn(command, [], {
-            ...options,
-            shell: true,
-            windowsVerbatimArguments: true
+        const child = spawn(file, args, {
+            cwd: options.cwd,
+            env: options.env || process.env,
+            shell: false,
+            windowsHide: true
         });
         
         let stdout = '';
         let stderr = '';
         
-        process.stdout.on('data', (data) => {
+        child.stdout.on('data', (data) => {
             const dataStr = data.toString();
             stdout += dataStr;
             log.info(`Command output: ${dataStr.trim()}`);
         });
         
-        process.stderr.on('data', (data) => {
+        child.stderr.on('data', (data) => {
             const dataStr = data.toString();
             stderr += dataStr;
             log.error(`Command error: ${dataStr.trim()}`);
         });
         
-        process.on('close', (code) => {
+        child.on('close', (code) => {
             log.info(`Command exited with code ${code}`);
+            clearTimeout(timer);
             
             if (code === 0) {
                 resolve({ stdout, stderr, code });
@@ -574,18 +620,16 @@ function runCommandAsync(command, options = {}) {
             }
         });
         
-        process.on('error', (error) => {
+        child.on('error', (error) => {
             log.error(`Failed to start command: ${error.message}`);
             reject(error);
         });
         
         // Handle timeout
-        if (options.timeout) {
-            setTimeout(() => {
-                process.kill();
-                reject(new Error(`Command timed out after ${options.timeout}ms`));
-            }, options.timeout);
-        }
+        const timer = options.timeout ? setTimeout(() => {
+            child.kill();
+            reject(new Error(`Command timed out after ${options.timeout}ms`));
+        }, options.timeout) : null;
     });
 }
 
@@ -601,7 +645,7 @@ async function forceReleasePort(port) {
             // Use PowerShell to find and kill processes using the COM port
             const psCommand = `Get-CimInstance -ClassName Win32_Process | Where-Object { $_.CommandLine -like '*${port}*' -or $_.CommandLine -like '*COM${portNumber}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`;
             
-            await runCommandAsync('powershell -Command "' + psCommand + '"', {
+            await runCommandAsync('powershell.exe', ['-NoProfile', '-Command', psCommand], {
                 timeout: 10000
             });
             
@@ -733,6 +777,8 @@ ipcMain.handle('upload-code', async (event, { code, port, board }) => {
 
         checkArduinoCLI(); // Will throw if paths are bad
         
+        validatePortPath(port);
+
         // Validate FQBN
         if (!validateFQBNFormat(board)) {
             throw new Error(`Invalid board FQBN format: ${board}`);
@@ -780,31 +826,28 @@ ipcMain.handle('upload-code', async (event, { code, port, board }) => {
   
         // Compile the code asynchronously
         log.info('Compiling sketch...');
-        // Use double quotes for all paths on Windows
-        const cliPathQuoted = `"${ARDUINO_CLI_PATH}"`;
-        const configPathQuoted = `"${ARDUINO_CONFIG_PATH}"`;
-        const sketchDirQuoted = `"${sketchDir}"`;
-        
-        const compileCmd = `${cliPathQuoted} compile --config-file ${configPathQuoted} --fqbn ${fqbnToUse} ${sketchDirQuoted}`; 
-        log.info('Compile command:', compileCmd);
+        const compileArgs = (fqbn) => ['compile', '--config-file', ARDUINO_CONFIG_PATH, '--fqbn', fqbn, sketchDir];
+        const uploadArgs = (fqbn) => ['upload', '-p', port, '--config-file', ARDUINO_CONFIG_PATH, '--fqbn', fqbn, '--verbose', sketchDir];
+        log.info('Compile args:', compileArgs(fqbnToUse));
         
         try {
             // Run compilation asynchronously
-            await runCommandAsync(compileCmd, { 
+            await runCommandAsync(ARDUINO_CLI_PATH, compileArgs(fqbnToUse), { 
                 cwd: ARDUINO_DATA_DIR,
-                timeout: 30000 // 30 second timeout
+                env: arduinoCliEnv(),
+                timeout: 120000 // first compile of a core can take over a minute
             });
             
             log.info('Compile successful.');
             
             // Upload the compiled code asynchronously
             log.info('Uploading to board...');
-            const uploadCmd = `${cliPathQuoted} upload -p ${port} --config-file ${configPathQuoted} --fqbn ${fqbnToUse} --verbose ${sketchDirQuoted}`;
-            log.info('Upload command:', uploadCmd);
+            log.info('Upload args:', uploadArgs(fqbnToUse));
             
             try {
-                await runCommandAsync(uploadCmd, { 
+                await runCommandAsync(ARDUINO_CLI_PATH, uploadArgs(fqbnToUse), { 
                     cwd: ARDUINO_DATA_DIR,
+                    env: arduinoCliEnv(),
                     timeout: 60000 // 60 second timeout
                 });
                 
@@ -831,8 +874,9 @@ ipcMain.handle('upload-code', async (event, { code, port, board }) => {
                         await new Promise(resolve => setTimeout(resolve, 2000));
                         
                         try {
-                            await runCommandAsync(uploadCmd, { 
+                            await runCommandAsync(ARDUINO_CLI_PATH, uploadArgs(fqbnToUse), { 
                                 cwd: ARDUINO_DATA_DIR,
+                                env: arduinoCliEnv(),
                                 timeout: 60000 // 60 second timeout
                             });
                             
@@ -860,12 +904,12 @@ ipcMain.handle('upload-code', async (event, { code, port, board }) => {
                     log.info('Retrying with standard bootloader...');
                     // Use base FQBN without options
                     const altFqbn = 'arduino:avr:nano';
-                    const altUploadCmd = `${cliPathQuoted} upload -p ${port} --config-file ${configPathQuoted} --fqbn ${altFqbn} --verbose ${sketchDirQuoted}`;
-                    log.info('Alternative upload command:', altUploadCmd);
+                    log.info('Alternative upload args:', uploadArgs(altFqbn));
                     
                     try {
-                        await runCommandAsync(altUploadCmd, { 
+                        await runCommandAsync(ARDUINO_CLI_PATH, uploadArgs(altFqbn), { 
                             cwd: ARDUINO_DATA_DIR,
+                            env: arduinoCliEnv(),
                             timeout: 60000 // 60 second timeout
                         });
                         
@@ -895,23 +939,23 @@ ipcMain.handle('upload-code', async (event, { code, port, board }) => {
                 log.info('Retrying compilation with standard bootloader...');
                 // Use the base FQBN without any options
                 const altFqbn = 'arduino:avr:nano';
-                const altCompileCmd = `${cliPathQuoted} compile --config-file ${configPathQuoted} --fqbn ${altFqbn} ${sketchDirQuoted}`;
-                log.info('Alternative compile command:', altCompileCmd);
+                log.info('Alternative compile args:', compileArgs(altFqbn));
                 
                 try {
-                    await runCommandAsync(altCompileCmd, { 
+                    await runCommandAsync(ARDUINO_CLI_PATH, compileArgs(altFqbn), { 
                         cwd: ARDUINO_DATA_DIR,
-                        timeout: 30000 // 30 second timeout
+                        env: arduinoCliEnv(),
+                        timeout: 120000
                     });
                     
                     log.info('Compilation with standard bootloader successful.');
                     
                     // Now try uploading with the standard bootloader
-                    const altUploadCmd = `${cliPathQuoted} upload -p ${port} --config-file ${configPathQuoted} --fqbn ${altFqbn} --verbose ${sketchDirQuoted}`;
                     
                     try {
-                        await runCommandAsync(altUploadCmd, { 
+                        await runCommandAsync(ARDUINO_CLI_PATH, uploadArgs(altFqbn), { 
                             cwd: ARDUINO_DATA_DIR,
+                            env: arduinoCliEnv(),
                             timeout: 60000 // 60 second timeout
                         });
                         
@@ -921,8 +965,8 @@ ipcMain.handle('upload-code', async (event, { code, port, board }) => {
                         log.error('Alternative upload failed:', altUploadError.message);
                         return {
                             success: false,
-                            message: `Compilation failed: ${altCompileError.message}`,
-                            error: altCompileError.message || 'Unknown error'
+                            message: `Upload failed: ${altUploadError.message}`,
+                            error: altUploadError.message || 'Unknown error'
                         };
                     }
                 } catch (altCompileError) {
@@ -962,7 +1006,9 @@ ipcMain.handle('install-library', async (event, libraryName) => {
             throw new Error('Library name is required');
         }
         // Add --config-file argument
-        execSync(`"${ARDUINO_CLI_PATH}" lib install --config-file "${ARDUINO_CONFIG_PATH}" "${libraryName}"`, {
+        execFileSync(ARDUINO_CLI_PATH, ['lib', 'install', '--config-file', ARDUINO_CONFIG_PATH, libraryName], {
+            cwd: ARDUINO_DATA_DIR,
+            env: arduinoCliEnv(),
             stdio: 'inherit'
         });
         return { success: true, message: `Library ${libraryName} installed successfully!` };
@@ -981,7 +1027,9 @@ ipcMain.handle('install-board', async (event, boardPackage) => {
             throw new Error('Board package is required');
         }
         // Add --config-file argument
-        execSync(`"${ARDUINO_CLI_PATH}" core install --config-file "${ARDUINO_CONFIG_PATH}" "${boardPackage}"`, {
+        execFileSync(ARDUINO_CLI_PATH, ['core', 'install', '--config-file', ARDUINO_CONFIG_PATH, boardPackage], {
+            cwd: ARDUINO_DATA_DIR,
+            env: arduinoCliEnv(),
             stdio: 'inherit'
         });
         return { success: true, message: `Board package ${boardPackage} installed successfully!` };

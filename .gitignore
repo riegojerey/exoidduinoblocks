@@ -90,3 +90,16 @@ coverage/
 # Project specific
 arduino-data/arduino-cli.exe
 arduino-data/arduino-cli.yaml 
+# Arduino CLI data installed by setup.ps1 (bundled into the app at build time,
+# not committed). The CLI binary itself is downloaded by setup.ps1.
+arduino-data/arduino-cli
+arduino-data/packages/
+arduino-data/libraries/
+arduino-data/staging/
+arduino-data/package_index*.json*
+arduino-data/library_index*.json*
+arduino-data/tmp/
+inventory.yaml
+
+# Test output
+tests/out/

@@ -18,46 +18,24 @@ let serialReader = null;
 let selectedBoard = 'uno'; // Default board
 const WORKSPACE_VERSION = '1.0'; // Add version tracking
 
-// --- Correct IPC Renderer Setup ---
+// --- IPC Setup ---
+// In the Electron app, electron/preload.js exposes window.exoBridge (the renderer
+// has no Node access). In a plain browser (GitHub Pages) it is absent and the
+// hardware features are disabled.
 let ipcRenderer = null;
-try {
-    // First check if we're in Electron
-    const isElectron = window && window.process && window.process.type === 'renderer';
-    console.log('Environment check - isElectron:', isElectron);
-    
-    if (!isElectron) {
-        throw new Error('Not running in Electron environment');
-    }
-    
-    // This is the correct way to get ipcRenderer in the renderer process
-    const electron = require('electron');
-    console.log('Electron module loaded:', !!electron);
-    
-    ipcRenderer = electron.ipcRenderer;
-    console.log('IPC Renderer obtained:', !!ipcRenderer);
-    
-    if (!ipcRenderer) {
-        throw new Error('ipcRenderer object is null or undefined after require.');
-    }
-    
-    // Test IPC functionality
+if (window.exoBridge && window.exoBridge.isElectron) {
+    ipcRenderer = window.exoBridge;
     ipcRenderer.send('renderer-ready');
-    console.log('app.js: Electron ipcRenderer loaded successfully and test message sent.');
-    ipcRenderer.isElectron = true;
-} catch (e) {
-    console.error('app.js: Failed to load Electron ipcRenderer:', e);
-    // Fallback for web environment
+    console.log('app.js: Electron bridge available.');
+} else {
+    console.log('app.js: Running in web mode (no Electron bridge).');
     ipcRenderer = {
-        listPorts: async () => { console.warn('IPC Fallback: listPorts'); return []; },
-        detectBoard: async () => { console.warn('IPC Fallback: detectBoard'); return null; },
-        uploadCode: async () => { console.warn('IPC Fallback: uploadCode'); throw new Error('Upload not available in web mode'); },
-        invoke: async (channel, ...args) => {
+        invoke: async (channel) => {
             console.warn('IPC Fallback: invoke called for channel:', channel);
-            return [];
+            throw new Error('Not available in web mode');
         },
-        send: (channel, ...args) => {
-            console.warn('IPC Fallback: send called for channel:', channel);
-        },
+        send: () => {},
+        on: () => () => {},
         isElectron: false
     };
 }
@@ -243,7 +221,7 @@ function initialize() {
         return;
     }
     
-    if (typeof Blockly.Arduino === 'undefined' || !(Blockly.Arduino instanceof Blockly.Generator)) {
+    if (typeof Blockly.Arduino === 'undefined' || !(Blockly.Arduino instanceof Blockly.CodeGenerator)) {
         console.log("Arduino generator not initialized. Initializing now...");
         try {
             initializeArduinoGenerator();
@@ -281,6 +259,9 @@ function initialize() {
     const toolbox = document.getElementById('toolbox');
     const blocklyOptions = {
         toolbox: toolbox,
+        // Serve icons/sounds locally so the Electron build works offline
+        // (Blockly's default media path is a remote CDN).
+        media: 'libs/blockly/media/',
         renderer: 'zelos',
         theme: Blockly.Themes.Classic,
         grid: { spacing: 20, length: 3, colour: '#ccc', snap: true },
@@ -312,20 +293,8 @@ function initialize() {
                  showStatus(message, 'warning'); // Use existing status for alerts
                  if (callback) callback();
             });
-            Blockly.dialog.setConfirm((message, callback) => {
-                // For confirm, we might need a similar custom modal if it's used.
-                // For now, let's default to true for simplicity, or use a status message.
-                // If complex confirm dialogs are needed, a custom modal similar to prompt would be best.
-                const confirmed = window.confirm(message); // This might also be problematic.
-                // A better approach would be a custom confirm modal.
-                // For now, using showStatus and assuming confirmation or rejection based on buttons.
-                // This is a placeholder, proper confirm modal is better.
-                showStatus(message + " (Confirm action needed - placeholder)", 'warning');
-                // callback(confirmed); // This would use window.confirm.
-                // For a non-blocking approach:
-                // showCustomConfirm(message, callback); // If we built showCustomConfirm
-                callback(true); // Defaulting to true for now to avoid blocking or new errors.
-            });
+            // Confirm dialogs (e.g. "Delete all blocks?") use Blockly's default, which
+            // works in Electron; the old override answered "yes" without asking.
         }
 
         // Add default blocks with shadow blocks
@@ -481,7 +450,7 @@ function generateCodeAndUpdatePreview() {
      if (!workspace) return;
     
     // Check if Arduino generator is properly initialized
-    if (typeof Blockly.Arduino === 'undefined' || !(Blockly.Arduino instanceof Blockly.Generator)) {
+    if (typeof Blockly.Arduino === 'undefined' || !(Blockly.Arduino instanceof Blockly.CodeGenerator)) {
         console.error("Arduino generator not properly initialized. Attempting to reinitialize...");
         try {
             initializeArduinoGenerator();
@@ -813,7 +782,9 @@ function defineAllBlocks() { // Renamed from defineBaseBlocks
     // Remove or comment out the conflicting block definition
     // Blockly.Blocks['io_digitalwrite'] = { init: function() { ... } };
     Blockly.Blocks['io_digitalread'] = { init: function() { this.appendDummyInput().appendField("Digital Read Pin#").appendField(new Blockly.FieldDropdown(getDigitalPinOptions), "PIN"); this.setInputsInline(true); this.setOutput(true, "Boolean"); this.setColour(ARDUINO_IO_HUE); this.setTooltip("Read HIGH or LOW from a digital pin."); this.setHelpUrl(""); } };
-    Blockly.Blocks['io_pwm_write'] = { init: function() { this.appendDummyInput().appendField("Set PWM Pin#").appendField(new Blockly.FieldDropdown(getPWMPinOptions), "PIN"); this.appendValueInput("VALUE").setCheck("Number").appendField("to"); this.setInputsInline(true); this.setPreviousStatement(true, null); this.setNextStatement(true, null); this.setColour(ARDUINO_IO_HUE); this.setTooltip("Write an analog value (PWM) to a specific PWM pin."); this.setHelpUrl(""); } };
+    // io_pwm_write is defined in app_io.js (value input PIN, which is what the
+    // generator in libs/generator/arduino_io.js reads). A dropdown version here
+    // used to override it, so the selected pin was ignored and pin 3 was always used.
     Blockly.Blocks['io_analogread'] = { init: function() { this.appendDummyInput().appendField("Analog Read Pin#").appendField(new Blockly.FieldDropdown(getAnalogPinOptions), "PIN"); this.setInputsInline(true); this.setOutput(true, "Number"); this.setColour(ARDUINO_IO_HUE); this.setTooltip("Read an analog value (0-1023) from an analog pin."); this.setHelpUrl(""); } };
     Blockly.Blocks['io_highlow'] = { init: function() { this.appendDummyInput().appendField(new Blockly.FieldDropdown([["HIGH","HIGH"], ["LOW","LOW"]]), "STATE"); this.setOutput(true, "Boolean"); this.setColour(ARDUINO_IO_HUE); this.setTooltip("Represents HIGH (1) or LOW (0) state."); this.setHelpUrl(""); } };
 
@@ -839,15 +810,15 @@ function defineAllBlocks() { // Renamed from defineBaseBlocks
             .appendField("Setup Ultrasonic Sensor")
             .appendField(new Blockly.FieldVariable("mySonar"), "SONAR_VAR"); 
         this.appendDummyInput()
-            .setAlign(Blockly.ALIGN_RIGHT)
+            .setAlign(Blockly.inputs.Align.RIGHT)
             .appendField("Trig Pin")
             .appendField(new Blockly.FieldDropdown(getDigitalPinOptions), "TRIG_PIN"); 
         this.appendDummyInput()
-            .setAlign(Blockly.ALIGN_RIGHT)
+            .setAlign(Blockly.inputs.Align.RIGHT)
             .appendField("Echo Pin")
             .appendField(new Blockly.FieldDropdown(getDigitalPinOptions), "ECHO_PIN"); 
         this.appendDummyInput()
-            .setAlign(Blockly.ALIGN_RIGHT)
+            .setAlign(Blockly.inputs.Align.RIGHT)
             .appendField("Max Distance (cm)")
             .appendField(new Blockly.FieldNumber(200, 1, 500, 1), "MAX_DIST");
         this.setPreviousStatement(true, null); 
@@ -858,7 +829,7 @@ function defineAllBlocks() { // Renamed from defineBaseBlocks
       } 
     };
     Blockly.Blocks['sensor_ultrasonic_read'] = { init: function() { this.appendDummyInput().appendField("Distance in").appendField(new Blockly.FieldDropdown([["cm","CM"], ["inch","INCH"]]), "UNIT"); this.appendDummyInput().appendField("from sensor").appendField(new Blockly.FieldVariable("mySonar"), "SONAR_VAR"); this.setInputsInline(true); this.setOutput(true, "Number"); this.setColour(SENSORS_HUE); this.setTooltip("Reads the distance (using NewPing library) from the specified ultrasonic sensor. Returns 0 if no echo."); this.setHelpUrl("https://bitbucket.org/teckel12/arduino-new-ping/wiki/Home"); } };
-    Blockly.Blocks['encoder_init'] = { init: function() { this.appendDummyInput().appendField("Setup Encoder").appendField(new Blockly.FieldVariable("myEncoder"), "ENCODER_VAR"); this.appendDummyInput().setAlign(Blockly.ALIGN_RIGHT).appendField("Clock Pin").appendField(new Blockly.FieldDropdown(getDigitalPinOptions), "CLK_PIN"); this.appendDummyInput().setAlign(Blockly.ALIGN_RIGHT).appendField("Data Pin").appendField(new Blockly.FieldDropdown(getDigitalPinOptions), "DT_PIN"); this.setPreviousStatement(true, null); this.setNextStatement(true, null); this.setColour(SENSORS_HUE); this.setTooltip("Initializes a rotary encoder using the Encoder library."); this.setHelpUrl("https://www.pjrc.com/teensy/td_libs_Encoder.html"); } };
+    Blockly.Blocks['encoder_init'] = { init: function() { this.appendDummyInput().appendField("Setup Encoder").appendField(new Blockly.FieldVariable("myEncoder"), "ENCODER_VAR"); this.appendDummyInput().setAlign(Blockly.inputs.Align.RIGHT).appendField("Clock Pin").appendField(new Blockly.FieldDropdown(getDigitalPinOptions), "CLK_PIN"); this.appendDummyInput().setAlign(Blockly.inputs.Align.RIGHT).appendField("Data Pin").appendField(new Blockly.FieldDropdown(getDigitalPinOptions), "DT_PIN"); this.setPreviousStatement(true, null); this.setNextStatement(true, null); this.setColour(SENSORS_HUE); this.setTooltip("Initializes a rotary encoder using the Encoder library."); this.setHelpUrl("https://www.pjrc.com/teensy/td_libs_Encoder.html"); } };
     Blockly.Blocks['encoder_read'] = { init: function() { this.appendDummyInput().appendField("Read Encoder").appendField(new Blockly.FieldVariable("myEncoder"), "ENCODER_VAR"); this.setInputsInline(true); this.setOutput(true, "Number"); this.setColour(SENSORS_HUE); this.setTooltip("Reads the current count from the specified encoder."); this.setHelpUrl("https://www.pjrc.com/teensy/td_libs_Encoder.html"); } };
     Blockly.Blocks['encoder_write'] = { init: function() { this.appendDummyInput().appendField("Set Encoder").appendField(new Blockly.FieldVariable("myEncoder"), "ENCODER_VAR"); this.appendValueInput("VALUE").setCheck("Number").appendField("Value"); this.setInputsInline(true); this.setPreviousStatement(true, null); this.setNextStatement(true, null); this.setColour(SENSORS_HUE); this.setTooltip("Sets the internal count of the specified encoder."); this.setHelpUrl("https://www.pjrc.com/teensy/td_libs_Encoder.html"); } };
 
@@ -1228,125 +1199,9 @@ document.getElementById('exportButton')?.addEventListener('click', () => {
     });
 });
 
-// Ensure functions like refreshPorts and uploadCode use the ipcRenderer defined at the top
-async function refreshPorts() { 
-    console.log('app.js: refreshPorts function called.');
-    const portSelector = document.getElementById('portSelector');
-    const refreshButton = document.getElementById('refreshPortsButton');
-    portSelector.innerHTML = '<option value="">Scanning...</option>';
-    portSelector.disabled = true;
-    refreshButton.disabled = true;
-
-    try {
-        if (!ipcRenderer || typeof ipcRenderer.invoke !== 'function') { // Check if ipcRenderer is valid
-            throw new Error('ipcRenderer is not available or invalid.');
-        }
-        console.log('app.js: Calling ipcRenderer.invoke("list-ports")');
-        const ports = await ipcRenderer.invoke('list-ports');
-        console.log('app.js: Received ports from main process:', ports);
-        
-        portSelector.innerHTML = '<option value="">-- Select Port --</option>';
-        if (ports && ports.length > 0) {
-            ports.forEach(port => {
-                const option = document.createElement('option');
-                option.value = port.path;
-                // Try to create a more descriptive name
-                let friendlyName = port.path;
-                if (port.manufacturer) friendlyName += ` (${port.manufacturer})`;
-                option.textContent = friendlyName;
-                portSelector.appendChild(option);
-            });
-            portSelector.disabled = false;
-        } else {
-            portSelector.innerHTML = '<option value="">No ports found</option>';
-            portSelector.disabled = true;
-        }
-    } catch (error) {
-        console.error('app.js: Error listing ports:', error);
-        portSelector.innerHTML = '<option value="">Error listing</option>';
-        portSelector.disabled = true;
-        // Display error to user
-        updateStatus(`Error listing ports: ${error.message}`, 'error'); 
-    } finally {
-        refreshButton.disabled = false;
-    }
-}
-
-// Ensure the event listener for the refresh button also logs
-document.getElementById('refreshPortsButton').addEventListener('click', () => {
-    console.log('app.js: Refresh Ports Button clicked.');
-    refreshPorts();
-});
-
-// Add logging where the initial port refresh might happen (e.g., on DOMContentLoaded)
-document.addEventListener('DOMContentLoaded', () => {
-    console.log('app.js: DOMContentLoaded event fired.');
-    // Any initial calls like refreshPorts() should happen here or after
-    // Example:
-    // if (window.isElectron) { // Only refresh if in Electron
-    //     refreshPorts(); 
-    // }
-});
-
-// Add logging inside the upload function
-async function uploadCode() {
-    console.log('app.js: uploadCode function called.');
-    const portSelector = document.getElementById('portSelector'); // Define portSelector here
-    const selectedPort = portSelector ? portSelector.value : null;
-    const boardSelector = document.getElementById('boardSelector'); // Define boardSelector
-    const selectedBoardValue = boardSelector ? boardSelector.value : 'uno'; // Get selected board value
-    const code = Blockly.Arduino.workspaceToCode(workspace); // Ensure code is defined
-    const fqbn = getBoardFqbn(selectedBoardValue); // Ensure fqbn is defined
-
-    if (!selectedPort) {
-        showStatus("Please select a port first", "error");
-        return;
-    }
-    if (!fqbn) {
-        showStatus(`Board definition not found for ${selectedBoardValue}`, "error");
-        return;
-    }
-
-    try {
-        if (!ipcRenderer || typeof ipcRenderer.invoke !== 'function') { // Check if ipcRenderer is valid
-            throw new Error('ipcRenderer is not available or invalid.');
-        }
-        console.log('app.js: Calling ipcRenderer.invoke("upload-code")');
-        const result = await ipcRenderer.invoke('upload-code', { code, port: selectedPort, board: fqbn }); // Use selectedPort
-        console.log('app.js: Received upload result:', result);
-        if (result.success) {
-             showStatus(result.message || 'Upload successful!', 'success');
-         } else {
-             showStatus(result.message || 'Upload failed.', 'error');
-         }
-    } catch (error) {
-        console.error('app.js: Error uploading code:', error);
-        showStatus(`Upload failed: ${error.message}`, 'error');
-    }
-}
-
-// Make sure the upload button listener logs
-document.getElementById('uploadButton').addEventListener('click', () => {
-    console.log('app.js: Upload button clicked.');
-    uploadCode();
-});
-
-// Function to update status messages (ensure it exists)
-function updateStatus(message, type = 'info') {
-    const statusDiv = document.getElementById('statusMessages');
-    if (statusDiv) {
-        statusDiv.textContent = message;
-        statusDiv.className = `status-messages status-${type}`;
-        console.log(`app.js: Status update (${type}): ${message}`);
-    } else {
-        console.error('app.js: statusMessages element not found!');
-    }
-}
-
-// Initial setup or calls on load
-console.log('app.js: Script loaded and running.');
-// Ensure refreshPorts is called on load if needed, e.g.:
-// document.addEventListener('DOMContentLoaded', refreshPorts); // Or similar logic
+// Upload and Refresh buttons are wired once in initialize() (handleUpload and
+// populatePortSelector). They used to get a second listener here too, so every
+// click started two uploads / two port scans that fought over the same COM port.
 
 // Add getBoardFqbn helper function (if not already present)
 function getBoardFqbn(boardId) {

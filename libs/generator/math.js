@@ -22,7 +22,7 @@ Blockly.Blocks['math_abs'] = {
 };
 
 // Generator for absolute value block
-Blockly.Arduino['math_abs'] = function(block) {
+Blockly.Arduino.forBlock['math_abs'] = function(block) {
   var argument0 = Blockly.Arduino.valueToCode(block, 'NUM', Blockly.Arduino.ORDER_UNARY_PREFIX) || '0';
   return ['abs(' + argument0 + ')', Blockly.Arduino.ORDER_UNARY_POSTFIX];
 };
@@ -38,7 +38,7 @@ Blockly.Blocks['math_number'] = {
   }
 };
 
-Blockly.Arduino['math_number'] = function(block) {
+Blockly.Arduino.forBlock['math_number'] = function(block) {
   var text = block.getFieldValue('NUM');
   var code = Number(text);
   text = String(text); // Ensure text is a string for indexOf
@@ -51,7 +51,7 @@ Blockly.Arduino['math_number'] = function(block) {
   return [code, order];
 };
 
-Blockly.Arduino['math_arithmetic'] = function(block) {
+Blockly.Arduino.forBlock['math_arithmetic'] = function(block) {
   var OPERATORS = {
     'ADD': [' + ', Blockly.Arduino.ORDER_ADDITIVE],
     'MINUS': [' - ', Blockly.Arduino.ORDER_ADDITIVE],
@@ -101,7 +101,7 @@ Blockly.Arduino['math_arithmetic'] = function(block) {
   return [code, order];
 };
 
-Blockly.Arduino['math_single'] = function(block) {
+Blockly.Arduino.forBlock['math_single'] = function(block) {
   var operator = block.getFieldValue('OP'); var code; var arg;
   if (operator == 'NEG') { arg = Blockly.Arduino.valueToCode(block, 'NUM', Blockly.Arduino.ORDER_UNARY_PREFIX) || '0'; if (arg[0] == '-') { arg = ' ' + arg; } code = '-' + arg; return [code, Blockly.Arduino.ORDER_UNARY_PREFIX]; }
   if (operator == 'ABS' || operator.substring(0, 5) == 'ROUND') { arg = Blockly.Arduino.valueToCode(block, 'NUM', Blockly.Arduino.ORDER_UNARY_POSTFIX) || '0'; }
@@ -116,7 +116,7 @@ Blockly.Arduino['math_single'] = function(block) {
   } return [code, Blockly.Arduino.ORDER_UNARY_POSTFIX];
 };
 
-Blockly.Arduino['math_random_int'] = function(block) {
+Blockly.Arduino.forBlock['math_random_int'] = function(block) {
     var argument0 = Blockly.Arduino.valueToCode(block, 'FROM', Blockly.Arduino.ORDER_COMMA) || '0';
     var argument1 = Blockly.Arduino.valueToCode(block, 'TO', Blockly.Arduino.ORDER_COMMA) || '0';
     Blockly.Arduino.setups_['setup_randomseed'] = 'randomSeed(analogRead(0));';
@@ -137,7 +137,7 @@ Blockly.Blocks['math_negate'] = {
 };
 
 // Generator for negate block
-Blockly.Arduino['math_negate'] = function(block) {
+Blockly.Arduino.forBlock['math_negate'] = function(block) {
     var argument0 = Blockly.Arduino.valueToCode(block, 'NUMBER', Blockly.Arduino.ORDER_UNARY_PREFIX) || '0';
     return ['-' + argument0, Blockly.Arduino.ORDER_UNARY_PREFIX];
 };
@@ -162,7 +162,7 @@ Blockly.Blocks['math_trig_dropdown'] = {
     }
 };
 
-Blockly.Arduino['math_trig_dropdown'] = function(block) {
+Blockly.Arduino.forBlock['math_trig_dropdown'] = function(block) {
     var op = block.getFieldValue('OP');
     var num = Blockly.Arduino.valueToCode(block, 'NUM', Blockly.Arduino.ORDER_NONE) || '0';
     // Convert degrees to radians for Arduino trig functions
@@ -193,7 +193,7 @@ Blockly.Blocks['math_sqrt_dropdown'] = {
     }
 };
 
-Blockly.Arduino['math_sqrt_dropdown'] = function(block) {
+Blockly.Arduino.forBlock['math_sqrt_dropdown'] = function(block) {
     var op = block.getFieldValue('OP');
     var num = Blockly.Arduino.valueToCode(block, 'NUM', Blockly.Arduino.ORDER_NONE) || '0';
     switch(op) {
@@ -229,7 +229,7 @@ Blockly.Blocks['math_round_dropdown'] = {
     }
 };
 
-Blockly.Arduino['math_round_dropdown'] = function(block) {
+Blockly.Arduino.forBlock['math_round_dropdown'] = function(block) {
     var op = block.getFieldValue('OP');
     var num = Blockly.Arduino.valueToCode(block, 'NUM', Blockly.Arduino.ORDER_NONE) || '0';
     switch(op) {
@@ -261,7 +261,7 @@ Blockly.Blocks['math_remainder'] = {
     }
 };
 
-Blockly.Arduino['math_remainder'] = function(block) {
+Blockly.Arduino.forBlock['math_remainder'] = function(block) {
     var dividend = Blockly.Arduino.valueToCode(block, 'DIVIDEND', Blockly.Arduino.ORDER_MODULUS) || '0';
     var divisor = Blockly.Arduino.valueToCode(block, 'DIVISOR', Blockly.Arduino.ORDER_MODULUS) || '1';
     return [`${dividend} % ${divisor}`, Blockly.Arduino.ORDER_MODULUS];
@@ -290,7 +290,7 @@ Blockly.Blocks['math_map'] = {
     }
 };
 
-Blockly.Arduino['math_map'] = function(block) {
+Blockly.Arduino.forBlock['math_map'] = function(block) {
     var value = Blockly.Arduino.valueToCode(block, 'VALUE', Blockly.Arduino.ORDER_NONE) || '0';
     var fromLow = Blockly.Arduino.valueToCode(block, 'FROM_LOW', Blockly.Arduino.ORDER_NONE) || '0';
     var fromHigh = Blockly.Arduino.valueToCode(block, 'FROM_HIGH', Blockly.Arduino.ORDER_NONE) || '1023';
@@ -316,7 +316,7 @@ Blockly.Blocks['math_number_typed'] = {
   }
 };
 
-Blockly.Arduino['math_number_typed'] = function(block) {
+Blockly.Arduino.forBlock['math_number_typed'] = function(block) {
   var type = block.getFieldValue('TYPE');
   var text = block.getFieldValue('NUM');
   var code = Number(text);
@@ -337,6 +337,6 @@ Blockly.Arduino['math_number_typed'] = function(block) {
 
 // Remove math_abs block if present
 if (Blockly.Blocks['math_abs']) delete Blockly.Blocks['math_abs'];
-if (Blockly.Arduino['math_abs']) delete Blockly.Arduino['math_abs'];
+if (Blockly.Arduino.forBlock['math_abs']) delete Blockly.Arduino.forBlock['math_abs'];
 
 // Add other math generators if needed (e.g., constants, modulo, constrain)

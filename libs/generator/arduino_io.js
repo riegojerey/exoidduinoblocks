@@ -58,7 +58,7 @@ function isGlobalVariable(workspace, varName) {
 }
 
 // Digital Write Generator
-Blockly.Arduino['io_digitalwrite'] = function(block) {
+Blockly.Arduino.forBlock['io_digitalwrite'] = function(block) {
     var pin = Blockly.Arduino.valueToCode(block, 'PIN', Blockly.Arduino.ORDER_ATOMIC) || '13';
     var state = Blockly.Arduino.valueToCode(block, 'STATE', Blockly.Arduino.ORDER_ATOMIC) || 'LOW';
     
@@ -75,7 +75,7 @@ Blockly.Arduino['io_digitalwrite'] = function(block) {
 };
 
 // Digital Read Generator
-Blockly.Arduino['io_digitalread'] = function(block) {
+Blockly.Arduino.forBlock['io_digitalread'] = function(block) {
     var pin = Blockly.Arduino.valueToCode(block, 'PIN', Blockly.Arduino.ORDER_ATOMIC) || '2';
     
     try {
@@ -88,7 +88,7 @@ Blockly.Arduino['io_digitalread'] = function(block) {
 };
 
 // PWM Write Generator
-Blockly.Arduino['io_pwm_write'] = function(block) {
+Blockly.Arduino.forBlock['io_pwm_write'] = function(block) {
     var pin = Blockly.Arduino.valueToCode(block, 'PIN', Blockly.Arduino.ORDER_ATOMIC) || '3';
   var value = Blockly.Arduino.valueToCode(block, 'VALUE', Blockly.Arduino.ORDER_ATOMIC) || '128';
     
@@ -135,7 +135,7 @@ Blockly.Blocks['io_analogread'] = {
 };
 
 // Generator for Analog Read with Dropdown
-Blockly.Arduino['io_analogread_dropdown'] = function(block) {
+Blockly.Arduino.forBlock['io_analogread_dropdown'] = function(block) {
     var pin = block.getFieldValue('PIN');
     try {
         return [`analogRead(${pin})`, Blockly.Arduino.ORDER_ATOMIC];
@@ -146,7 +146,7 @@ Blockly.Arduino['io_analogread_dropdown'] = function(block) {
 };
 
 // Generator for Analog Read with Input
-Blockly.Arduino['io_analogread'] = function(block) {
+Blockly.Arduino.forBlock['io_analogread'] = function(block) {
     var pin = Blockly.Arduino.valueToCode(block, 'PIN', Blockly.Arduino.ORDER_ATOMIC) || 'A0';
     
     try {
@@ -178,7 +178,7 @@ Blockly.Arduino['io_analogread'] = function(block) {
 };
 
 // Pin Mode Generator with Variable
-Blockly.Arduino['io_pinmode_var'] = function(block) {
+Blockly.Arduino.forBlock['io_pinmode_var'] = function(block) {
     var pin = block.getFieldValue('PIN');
     var mode = block.getFieldValue('MODE');
     
@@ -203,7 +203,7 @@ Blockly.Arduino['io_pinmode_var'] = function(block) {
 };
 
 // Pin Mode Generator with Direct Number
-Blockly.Arduino['io_pinmode_num'] = function(block) {
+Blockly.Arduino.forBlock['io_pinmode_num'] = function(block) {
     var pin = Blockly.Arduino.valueToCode(block, 'PIN', Blockly.Arduino.ORDER_ATOMIC) || '13';
     var mode = block.getFieldValue('MODE');
     
@@ -224,24 +224,24 @@ Blockly.Arduino['io_pinmode_num'] = function(block) {
 };
 
 // Digital State Generator
-Blockly.Arduino['io_digital_state'] = function(block) {
+Blockly.Arduino.forBlock['io_digital_state'] = function(block) {
   return [block.getFieldValue('STATE'), Blockly.Arduino.ORDER_ATOMIC];
 };
 
 // Pin Mode Options Generator
-Blockly.Arduino['io_pin_mode'] = function(block) {
+Blockly.Arduino.forBlock['io_pin_mode'] = function(block) {
     return [block.getFieldValue('MODE'), Blockly.Arduino.ORDER_ATOMIC];
 };
 
 // Analog Pin Generator
-Blockly.Arduino['io_analog_pin'] = function(block) {
+Blockly.Arduino.forBlock['io_analog_pin'] = function(block) {
     var pin = block.getFieldValue('PIN');
     // Return the pin value directly without quotes
     return [pin, Blockly.Arduino.ORDER_ATOMIC];
 };
 
 // Digital Write Generator with Variable
-Blockly.Arduino['io_digitalwrite_var'] = function(block) {
+Blockly.Arduino.forBlock['io_digitalwrite_var'] = function(block) {
     var pin = block.getFieldValue('PIN');
     var state = Blockly.Arduino.valueToCode(block, 'STATE', Blockly.Arduino.ORDER_ATOMIC) || 'LOW';
     
@@ -263,7 +263,7 @@ Blockly.Arduino['io_digitalwrite_var'] = function(block) {
 };
 
 // Digital Write Generator with Number
-Blockly.Arduino['io_digitalwrite_num'] = function(block) {
+Blockly.Arduino.forBlock['io_digitalwrite_num'] = function(block) {
     var pin = Blockly.Arduino.valueToCode(block, 'PIN', Blockly.Arduino.ORDER_ATOMIC) || '13';
     var state = Blockly.Arduino.valueToCode(block, 'STATE', Blockly.Arduino.ORDER_ATOMIC) || 'LOW';
     
@@ -280,7 +280,7 @@ Blockly.Arduino['io_digitalwrite_num'] = function(block) {
 };
 
 // PWM Write Generator with Variable
-Blockly.Arduino['io_pwm_write_var'] = function(block) {
+Blockly.Arduino.forBlock['io_pwm_write_var'] = function(block) {
     var pin = block.getFieldValue('PIN');
     var value = Blockly.Arduino.valueToCode(block, 'VALUE', Blockly.Arduino.ORDER_ATOMIC) || '128';
     
@@ -299,7 +299,7 @@ Blockly.Arduino['io_pwm_write_var'] = function(block) {
 };
 
 // PWM Write Generator with Number
-Blockly.Arduino['io_pwm_write_num'] = function(block) {
+Blockly.Arduino.forBlock['io_pwm_write_num'] = function(block) {
     var pin = Blockly.Arduino.valueToCode(block, 'PIN', Blockly.Arduino.ORDER_ATOMIC) || '3';
     var value = Blockly.Arduino.valueToCode(block, 'VALUE', Blockly.Arduino.ORDER_ATOMIC) || '128';
     
@@ -313,7 +313,7 @@ Blockly.Arduino['io_pwm_write_num'] = function(block) {
 };
 
 // Digital Read Generator with Variable
-Blockly.Arduino['io_digitalread_var'] = function(block) {
+Blockly.Arduino.forBlock['io_digitalread_var'] = function(block) {
     var pin = block.getFieldValue('PIN');
     
     try {
@@ -331,7 +331,7 @@ Blockly.Arduino['io_digitalread_var'] = function(block) {
 };
 
 // Digital Read Generator with Number
-Blockly.Arduino['io_digitalread_num'] = function(block) {
+Blockly.Arduino.forBlock['io_digitalread_num'] = function(block) {
     var pin = Blockly.Arduino.valueToCode(block, 'PIN', Blockly.Arduino.ORDER_ATOMIC) || '2';
     
     try {
@@ -344,7 +344,7 @@ Blockly.Arduino['io_digitalread_num'] = function(block) {
 };
 
 // Analog Read Generator with Variable
-Blockly.Arduino['io_analogread_var'] = function(block) {
+Blockly.Arduino.forBlock['io_analogread_var'] = function(block) {
     try {
         var pin_id = block.getFieldValue('PIN'); // Get the variable ID from the field
         var pin_name_to_use = pin_id; // Default to ID if lookup fails or variable not found
@@ -379,7 +379,7 @@ Blockly.Arduino['io_analogread_var'] = function(block) {
 };
 
 // Analog Read Generator with Number
-Blockly.Arduino['io_analogread_num'] = function(block) {
+Blockly.Arduino.forBlock['io_analogread_num'] = function(block) {
     var pin = Blockly.Arduino.valueToCode(block, 'PIN', Blockly.Arduino.ORDER_ATOMIC) || 'A0';
     
     try {
@@ -422,7 +422,7 @@ Blockly.Blocks['io_digital_pin'] = {
     }
 };
 
-Blockly.Arduino['io_digital_pin'] = function(block) {
+Blockly.Arduino.forBlock['io_digital_pin'] = function(block) {
     var pin = block.getFieldValue('PIN');
     return [pin, Blockly.Arduino.ORDER_ATOMIC];
 };

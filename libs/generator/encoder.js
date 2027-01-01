@@ -9,7 +9,7 @@ if (typeof Blockly === 'undefined' || !Blockly.Arduino) {
     throw new Error('Blockly or Blockly.Arduino is not loaded!');
 }
 
-Blockly.Arduino['encoder_init'] = function(block) {
+Blockly.Arduino.forBlock['encoder_init'] = function(block) {
   // Get the actual variable object, not just the ID
   var variable = Blockly.Variables.getVariable(block.workspace, block.getFieldValue('ENCODER_VAR'));
   // Use the clean variable name directly from the variable object
@@ -22,7 +22,7 @@ Blockly.Arduino['encoder_init'] = function(block) {
   var dropdown_dt_pin = block.getFieldValue('DT_PIN');
   
   // Add the include for the library
-  Blockly.Arduino.definitions_['include_encoder'] = '#include <Encoder.h>';
+  Blockly.Arduino.includes_['include_encoder'] = '#include <Encoder.h>';
   
   // Define the Encoder object instance
   // Use the sanitized variable name
@@ -43,7 +43,7 @@ Blockly.Arduino['encoder_init'] = function(block) {
   return ''; // This block only defines things
 };
 
-Blockly.Arduino['encoder_read'] = function(block) {
+Blockly.Arduino.forBlock['encoder_read'] = function(block) {
   // Get the actual variable object, not just the ID
   var variable = Blockly.Variables.getVariable(block.workspace, block.getFieldValue('ENCODER_VAR'));
   // Use the clean variable name directly from the variable object
@@ -57,7 +57,7 @@ Blockly.Arduino['encoder_read'] = function(block) {
     console.warn(`Encoder read block used for '${variable_encoder_var}' but its setup definition was not found. Code generation might fail.`);
     
     // Create a fallback definition if possible
-    Blockly.Arduino.definitions_['include_encoder'] = '#include <Encoder.h>';
+    Blockly.Arduino.includes_['include_encoder'] = '#include <Encoder.h>';
     Blockly.Arduino.definitions_['var_encoder_' + clean_var_name] =
       `Encoder ${clean_var_name}(2, 3); // WARNING: Default pins, initialize encoder properly`;
   }
@@ -67,7 +67,7 @@ Blockly.Arduino['encoder_read'] = function(block) {
   return [code, Blockly.Arduino.ORDER_UNARY_POSTFIX]; // Member access/function call
 };
 
-Blockly.Arduino['encoder_write'] = function(block) {
+Blockly.Arduino.forBlock['encoder_write'] = function(block) {
   // Get the actual variable object, not just the ID
   var variable = Blockly.Variables.getVariable(block.workspace, block.getFieldValue('ENCODER_VAR'));
   // Use the clean variable name directly from the variable object
@@ -83,7 +83,7 @@ Blockly.Arduino['encoder_write'] = function(block) {
     console.warn(`Encoder write block used for '${variable_encoder_var}' but its setup definition was not found. Code generation might fail.`);
     
     // Create a fallback definition if possible
-    Blockly.Arduino.definitions_['include_encoder'] = '#include <Encoder.h>';
+    Blockly.Arduino.includes_['include_encoder'] = '#include <Encoder.h>';
     Blockly.Arduino.definitions_['var_encoder_' + clean_var_name] =
       `Encoder ${clean_var_name}(2, 3); // WARNING: Default pins, initialize encoder properly`;
   }

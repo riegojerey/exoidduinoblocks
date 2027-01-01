@@ -8,7 +8,7 @@ if (typeof Blockly === 'undefined' || !Blockly.Arduino) {
     throw new Error('Blockly or Blockly.Arduino is not loaded!');
 }
 
-Blockly.Arduino['inout_buildin_led_blink'] = function(block) {
+Blockly.Arduino.forBlock['inout_buildin_led_blink'] = function(block) {
     var delay_time = Blockly.Arduino.valueToCode(block, 'DELAY_TIME', Blockly.Arduino.ORDER_ATOMIC) || '1000';
     var pin = '13'; // Built-in LED is usually pin 13
     // Ensure pinMode is set in setup

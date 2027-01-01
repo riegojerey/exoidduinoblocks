@@ -41,15 +41,15 @@ function defineSensorBlocks() {
                 .appendField("Setup Ultrasonic Sensor")
                 .appendField(new Blockly.FieldVariable("mySonar"), "SONAR_VAR");
             this.appendDummyInput()
-                .setAlign(Blockly.ALIGN_RIGHT)
+                .setAlign(Blockly.inputs.Align.RIGHT)
                 .appendField("Trig Pin")
                 .appendField(new Blockly.FieldDropdown(getDigitalPinOptions), "TRIG_PIN");
             this.appendDummyInput()
-                .setAlign(Blockly.ALIGN_RIGHT)
+                .setAlign(Blockly.inputs.Align.RIGHT)
                 .appendField("Echo Pin")
                 .appendField(new Blockly.FieldDropdown(getDigitalPinOptions), "ECHO_PIN");
             this.appendDummyInput()
-                .setAlign(Blockly.ALIGN_RIGHT)
+                .setAlign(Blockly.inputs.Align.RIGHT)
                 .appendField("Max Distance (cm)")
                 .appendField(new Blockly.FieldNumber(200, 1, 500, 1), "MAX_DIST");
             this.setInputsInline(false);
@@ -138,11 +138,11 @@ function defineSensorBlocks() {
                 .appendField("Setup Encoder")
                 .appendField(new Blockly.FieldVariable("myEncoder"), "ENCODER_VAR");
             this.appendDummyInput()
-                .setAlign(Blockly.ALIGN_RIGHT)
+                .setAlign(Blockly.inputs.Align.RIGHT)
                 .appendField("Clock Pin")
                 .appendField(new Blockly.FieldDropdown(getDigitalPinOptions), "CLK_PIN");
             this.appendDummyInput()
-                .setAlign(Blockly.ALIGN_RIGHT)
+                .setAlign(Blockly.inputs.Align.RIGHT)
                 .appendField("Data Pin")
                 .appendField(new Blockly.FieldDropdown(getDigitalPinOptions), "DT_PIN");
             this.setPreviousStatement(true, null);

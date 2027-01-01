@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ExoBlocks by Exoid Robotics</title>
+    <link rel="icon" href="electron/icons/icon.ico">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="libs/fontawesome/css/all.min.css">
     <link rel="stylesheet" href="libs/prism/themes/prism-okaidia.min.css">
@@ -15,15 +16,9 @@
         // Debug logging
         console.log('Initializing ExoBlocks environment...');
         
-        // Environment detection
-        window.isElectron = (function() {
-            try {
-                return typeof require !== 'undefined';
-            } catch (e) {
-                console.log('Running in web browser mode');
-                return false;
-            }
-        })();
+        // Environment detection: electron/preload.js exposes window.exoBridge
+        // before any page script runs; a plain browser has no bridge.
+        window.isElectron = !!(window.exoBridge && window.exoBridge.isElectron);
 
         // Create web fallback before any other scripts load
         if (!window.isElectron) {
@@ -303,7 +298,7 @@
         <category name="Motors" colour="#FF6680">
              <label text="DC Motors (L298N)" web-class="toolbox-label"></label>
              <block type="l298n_set_direction"> <field name="MOTOR_CHOICE">A</field> <field name="DIRECTION">FORWARD</field> </block>
-             <block type="l298n_set_speed"> <field name="MOTOR_CHOICE">A</field> <field name="SPEED">255</field> </block>
+             <block type="l298n_set_speed"> <field name="MOTOR_CHOICE">A</field> <value name="SPEED"> <shadow type="math_number"><field name="NUM">255</field></shadow> </value> </block>
              <sep gap="20"></sep>
              <label text="Servo Motors" web-class="toolbox-label"></label>
              <block type="servo_detach"></block>
@@ -510,13 +505,12 @@
     <!-- Add scripts at the end of body -->
     <!-- Core libraries -->
     <script src="libs/blockly/blockly.min.js"></script>
-    <script src="libs/blockly/blocks.min.js"></script>
-    <script src="libs/blockly/javascript.min.js"></script>
     <script src="libs/blockly/en.min.js"></script>
 
     <!-- Prism.js in correct order -->
     <script src="libs/prism/components/prism-core.min.js"></script>
     <script src="libs/prism/components/prism-clike.min.js"></script>
+    <script src="libs/prism/components/prism-c.min.js"></script>
     <script src="libs/prism/components/prism-cpp.min.js"></script>
 
     <!-- Generator scripts -->

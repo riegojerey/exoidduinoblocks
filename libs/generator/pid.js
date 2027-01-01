@@ -27,7 +27,7 @@ function handleGeneratorError(block, error) {
 }
 
 // Generator for PID Create block
-Blockly.Arduino['pid_create'] = function(block) {
+Blockly.Arduino.forBlock['pid_create'] = function(block) {
     var variable = Blockly.Arduino.nameDB_.getName(block.getFieldValue('VAR'), Blockly.VARIABLE_CATEGORY_NAME || Blockly.Variables.NAME_TYPE);
     if (!variable) { return '// ERROR: PID variable not found!\n'; }
 
@@ -42,7 +42,7 @@ Blockly.Arduino['pid_create'] = function(block) {
     // Add variable declaration
     Blockly.Arduino.definitions_['var_pid_' + variable] = 
         `double ${variable}_input, ${variable}_output, ${variable}_setpoint;\n` +
-        `PID ${variable}(${variable}_input, ${variable}_output, ${variable}_setpoint, ${kp}, ${ki}, ${kd}, DIRECT);`;
+        `PID ${variable}(&${variable}_input, &${variable}_output, &${variable}_setpoint, ${kp}, ${ki}, ${kd}, DIRECT);`;
 
     // Add setup code
     Blockly.Arduino.setups_['setup_pid_' + variable] = 
@@ -53,7 +53,7 @@ Blockly.Arduino['pid_create'] = function(block) {
 };
 
 // Generator for PID Set Limits block
-Blockly.Arduino['pid_set_limits'] = function(block) {
+Blockly.Arduino.forBlock['pid_set_limits'] = function(block) {
     var variable = Blockly.Arduino.nameDB_.getName(block.getFieldValue('VAR'), Blockly.VARIABLE_CATEGORY_NAME || Blockly.Variables.NAME_TYPE);
     if (!variable) { return '// ERROR: PID variable not found!\n'; }
 
@@ -64,7 +64,7 @@ Blockly.Arduino['pid_set_limits'] = function(block) {
 };
 
 // Generator for PID Compute block
-Blockly.Arduino['pid_compute'] = function(block) {
+Blockly.Arduino.forBlock['pid_compute'] = function(block) {
     var variable = Blockly.Arduino.nameDB_.getName(block.getFieldValue('VAR'), Blockly.VARIABLE_CATEGORY_NAME || Blockly.Variables.NAME_TYPE);
     if (!variable) { return '// ERROR: PID variable not found!\n'; }
 
@@ -77,7 +77,7 @@ Blockly.Arduino['pid_compute'] = function(block) {
 };
 
 // Generator for PID Get Output block
-Blockly.Arduino['pid_get_output'] = function(block) {
+Blockly.Arduino.forBlock['pid_get_output'] = function(block) {
     var variable = Blockly.Arduino.nameDB_.getName(block.getFieldValue('VAR'), Blockly.VARIABLE_CATEGORY_NAME || Blockly.Variables.NAME_TYPE);
     if (!variable) { return ['0', Blockly.Arduino.ORDER_ATOMIC]; }
 
@@ -85,7 +85,7 @@ Blockly.Arduino['pid_get_output'] = function(block) {
 };
 
 // Generator for PID Reset block
-Blockly.Arduino['pid_reset'] = function(block) {
+Blockly.Arduino.forBlock['pid_reset'] = function(block) {
     try {
         var variable = Blockly.Arduino.nameDB_.getName(block.getFieldValue('VAR'), Blockly.VARIABLE_CATEGORY_NAME || Blockly.Variables.NAME_TYPE);
         if (!variable) { return '// ERROR: PID variable not found!\n'; }

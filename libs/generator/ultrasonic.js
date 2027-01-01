@@ -10,7 +10,7 @@ if (typeof Blockly === 'undefined' || !Blockly.Arduino) {
     throw new Error('Blockly or Blockly.Arduino is not loaded!');
 }
 
-Blockly.Arduino['sensor_ultrasonic_init'] = function(block) {
+Blockly.Arduino.forBlock['sensor_ultrasonic_init'] = function(block) {
     var variable = Blockly.Variables.getVariable(block.workspace, block.getFieldValue('SONAR_VAR')); // Get the actual variable object from workspace
     var variable_sonar_var = variable.name; // Use the clean variable name from the variable object
     var dropdown_trig_pin = block.getFieldValue('TRIG_PIN'); // Get trigger pin from block
@@ -40,7 +40,7 @@ Blockly.Arduino['sensor_ultrasonic_init'] = function(block) {
     return ''; // This block only defines things
 };
 
-Blockly.Arduino['sensor_ultrasonic_read'] = function(block) {
+Blockly.Arduino.forBlock['sensor_ultrasonic_read'] = function(block) {
     var variable = Blockly.Variables.getVariable(block.workspace, block.getFieldValue('SONAR_VAR')); // Get the actual variable object from workspace
     var variable_sonar_var = variable.name; // Use the clean variable name from the variable object
     var clean_var_name = variable_sonar_var.replace(/[^a-zA-Z0-9_]/g, '_'); // Make a clean variable identifier for C++ code
@@ -85,7 +85,7 @@ Blockly.Arduino['sensor_ultrasonic_read'] = function(block) {
     return [code, Blockly.Arduino.ORDER_UNARY_POSTFIX]; // Return with function call operator precedence
 };
 
-Blockly.Arduino['sensor_ultrasonic_max_distance'] = function(block) {
+Blockly.Arduino.forBlock['sensor_ultrasonic_max_distance'] = function(block) {
     var variable = Blockly.Variables.getVariable(block.workspace, block.getFieldValue('SONAR_VAR')); // Get the actual variable object from workspace
     var variable_sonar_var = variable.name; // Use the clean variable name from the variable object
     var clean_var_name = variable_sonar_var.replace(/[^a-zA-Z0-9_]/g, '_'); // Make a clean variable identifier for C++ code

@@ -46,9 +46,9 @@ function defineMotorBlocks() {
     Blockly.Blocks['l298n_attach'] = {
         init: function() {
             this.appendDummyInput().appendField("Attach L298N").appendField(new Blockly.FieldVariable("myL298N"), "VAR");
-            this.appendDummyInput().setAlign(Blockly.ALIGN_RIGHT).appendField("enA").appendField(new Blockly.FieldDropdown(pwmPinOptionsFunc), "ENA").appendField("enB").appendField(new Blockly.FieldDropdown(pwmPinOptionsFunc), "ENB");
-            this.appendDummyInput().setAlign(Blockly.ALIGN_RIGHT).appendField("in1").appendField(new Blockly.FieldDropdown(pinOptionsFunc), "IN1").appendField("in2").appendField(new Blockly.FieldDropdown(pinOptionsFunc), "IN2");
-            this.appendDummyInput().setAlign(Blockly.ALIGN_RIGHT).appendField("in3").appendField(new Blockly.FieldDropdown(pinOptionsFunc), "IN3").appendField("in4").appendField(new Blockly.FieldDropdown(pinOptionsFunc), "IN4");
+            this.appendDummyInput().setAlign(Blockly.inputs.Align.RIGHT).appendField("enA").appendField(new Blockly.FieldDropdown(pwmPinOptionsFunc), "ENA").appendField("enB").appendField(new Blockly.FieldDropdown(pwmPinOptionsFunc), "ENB");
+            this.appendDummyInput().setAlign(Blockly.inputs.Align.RIGHT).appendField("in1").appendField(new Blockly.FieldDropdown(pinOptionsFunc), "IN1").appendField("in2").appendField(new Blockly.FieldDropdown(pinOptionsFunc), "IN2");
+            this.appendDummyInput().setAlign(Blockly.inputs.Align.RIGHT).appendField("in3").appendField(new Blockly.FieldDropdown(pinOptionsFunc), "IN3").appendField("in4").appendField(new Blockly.FieldDropdown(pinOptionsFunc), "IN4");
             this.setPreviousStatement(true, null); this.setNextStatement(true, null); this.setColour(MOTOR_HUE); this.setTooltip("Defines the pins for an L298N motor driver instance."); this.setHelpUrl("");
         }
     };
@@ -146,20 +146,20 @@ function defineMotorBlocks() {
     Blockly.Blocks['stepper_setup_2pin'] = {
       init: function() {
         this.appendDummyInput().appendField("Setup Stepper (2-pin)").appendField(new Blockly.FieldVariable("myStepper"), "STEPPER_VAR");
-        this.appendDummyInput().setAlign(Blockly.ALIGN_RIGHT).appendField("Steps/Rev").appendField(new Blockly.FieldNumber(2048, 1), "STEPS");
-        this.appendDummyInput().setAlign(Blockly.ALIGN_RIGHT).appendField("Pin 1 (Step)").appendField(new Blockly.FieldDropdown(pinOptionsFunc), "PIN1");
-        this.appendDummyInput().setAlign(Blockly.ALIGN_RIGHT).appendField("Pin 2 (Dir)").appendField(new Blockly.FieldDropdown(pinOptionsFunc), "PIN2");
+        this.appendDummyInput().setAlign(Blockly.inputs.Align.RIGHT).appendField("Steps/Rev").appendField(new Blockly.FieldNumber(2048, 1), "STEPS");
+        this.appendDummyInput().setAlign(Blockly.inputs.Align.RIGHT).appendField("Pin 1 (Step)").appendField(new Blockly.FieldDropdown(pinOptionsFunc), "PIN1");
+        this.appendDummyInput().setAlign(Blockly.inputs.Align.RIGHT).appendField("Pin 2 (Dir)").appendField(new Blockly.FieldDropdown(pinOptionsFunc), "PIN2");
         this.setInputsInline(false); this.setPreviousStatement(true, null); this.setNextStatement(true, null); this.setColour(STEPPER_HUE); this.setTooltip("Initializes a 2-pin stepper motor (Step/Dir pins). Requires Stepper.h library."); this.setHelpUrl("https://www.arduino.cc/reference/en/libraries/stepper/stepper/");
       }
     };
      Blockly.Blocks['stepper_setup_4pin'] = {
       init: function() {
         this.appendDummyInput().appendField("Setup Stepper (4-pin)").appendField(new Blockly.FieldVariable("myStepper"), "STEPPER_VAR");
-        this.appendDummyInput().setAlign(Blockly.ALIGN_RIGHT).appendField("Steps/Rev").appendField(new Blockly.FieldNumber(2048, 1), "STEPS");
-        this.appendDummyInput().setAlign(Blockly.ALIGN_RIGHT).appendField("Pin 1 (IN1)").appendField(new Blockly.FieldDropdown(pinOptionsFunc), "PIN1");
-        this.appendDummyInput().setAlign(Blockly.ALIGN_RIGHT).appendField("Pin 2 (IN3)").appendField(new Blockly.FieldDropdown(pinOptionsFunc), "PIN3"); // Note order for library: 1,3,2,4
-        this.appendDummyInput().setAlign(Blockly.ALIGN_RIGHT).appendField("Pin 3 (IN2)").appendField(new Blockly.FieldDropdown(pinOptionsFunc), "PIN2");
-        this.appendDummyInput().setAlign(Blockly.ALIGN_RIGHT).appendField("Pin 4 (IN4)").appendField(new Blockly.FieldDropdown(pinOptionsFunc), "PIN4");
+        this.appendDummyInput().setAlign(Blockly.inputs.Align.RIGHT).appendField("Steps/Rev").appendField(new Blockly.FieldNumber(2048, 1), "STEPS");
+        this.appendDummyInput().setAlign(Blockly.inputs.Align.RIGHT).appendField("Pin 1 (IN1)").appendField(new Blockly.FieldDropdown(pinOptionsFunc), "PIN1");
+        this.appendDummyInput().setAlign(Blockly.inputs.Align.RIGHT).appendField("Pin 2 (IN3)").appendField(new Blockly.FieldDropdown(pinOptionsFunc), "PIN3"); // Note order for library: 1,3,2,4
+        this.appendDummyInput().setAlign(Blockly.inputs.Align.RIGHT).appendField("Pin 3 (IN2)").appendField(new Blockly.FieldDropdown(pinOptionsFunc), "PIN2");
+        this.appendDummyInput().setAlign(Blockly.inputs.Align.RIGHT).appendField("Pin 4 (IN4)").appendField(new Blockly.FieldDropdown(pinOptionsFunc), "PIN4");
         this.setInputsInline(false); this.setPreviousStatement(true, null); this.setNextStatement(true, null); this.setColour(STEPPER_HUE); this.setTooltip("Initializes a 4-pin stepper motor (e.g., 28BYJ-48 with ULN2003 driver). Pin order: IN1, IN3, IN2, IN4. Requires Stepper.h library."); this.setHelpUrl("https://www.arduino.cc/reference/en/libraries/stepper/stepper/");
       }
     };

@@ -24,7 +24,7 @@ Blockly.Blocks['time_delay'] = {
 };
 
 // Generator for time_delay block
-Blockly.Arduino['time_delay'] = function(block) {
+Blockly.Arduino.forBlock['time_delay'] = function(block) {
     var time = Blockly.Arduino.valueToCode(block, 'DELAY_TIME_MILI', Blockly.Arduino.ORDER_ATOMIC) || '1000';
     return `delay(${time});\n`;
 };
@@ -45,7 +45,7 @@ Blockly.Blocks['time_delaymicros'] = {
 };
 
 // Generator for time_delaymicros block
-Blockly.Arduino['time_delaymicros'] = function(block) {
+Blockly.Arduino.forBlock['time_delaymicros'] = function(block) {
     var time = Blockly.Arduino.valueToCode(block, 'DELAY_TIME_MICRO', Blockly.Arduino.ORDER_ATOMIC) || '100';
     return `delayMicroseconds(${time});\n`;
 };
@@ -63,7 +63,7 @@ Blockly.Blocks['time_millis'] = {
 };
 
 // Generator for time_millis block
-Blockly.Arduino['time_millis'] = function(block) {
+Blockly.Arduino.forBlock['time_millis'] = function(block) {
     return ['millis()', Blockly.Arduino.ORDER_ATOMIC];
 };
 
@@ -80,6 +80,6 @@ Blockly.Blocks['time_micros'] = {
 };
 
 // Generator for time_micros block
-Blockly.Arduino['time_micros'] = function(block) {
+Blockly.Arduino.forBlock['time_micros'] = function(block) {
     return ['micros()', Blockly.Arduino.ORDER_ATOMIC];
 };

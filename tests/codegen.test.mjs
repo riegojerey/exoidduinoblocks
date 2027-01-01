@@ -1,0 +1,119 @@
+// Code generation test for the browser app.
+//
+// Loads index.html in headless Chromium and checks that:
+//   - every block in the toolbox generates code without errors,
+//   - the sample programs in tests/fixtures/programs.json generate code,
+//   - the page makes no requests outside the repo (offline Electron build),
+//   - there are no page errors.
+// The generated sample sketches are written to tests/out/<name>/<name>.ino so
+// CI can compile them with arduino-cli.
+//
+// Usage: npm test            (CHROME_PATH=/path/to/chrome to use a local browser)
+import { chromium } from 'playwright-core';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, '..');
+const outDir = path.join(here, 'out');
+const programs = JSON.parse(fs.readFileSync(path.join(here, 'fixtures', 'programs.json'), 'utf8'));
+
+const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.gif': 'image/gif', '.ico': 'image/x-icon', '.cur': 'image/x-icon',
+  '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.ttf': 'font/ttf' };
+const server = http.createServer((req, res) => {
+  const file = path.join(root, decodeURIComponent(new URL(req.url, 'http://localhost').pathname));
+  if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+    res.writeHead(404); return res.end();
+  }
+  res.writeHead(200, { 'content-type': mime[path.extname(file)] || 'application/octet-stream' });
+  res.end(fs.readFileSync(file));
+});
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+const origin = `http://127.0.0.1:${server.address().port}`;
+
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+const page = await browser.newPage();
+const pageErrors = [];
+const external = [];
+const notFound = [];
+page.on('pageerror', e => pageErrors.push(e.message));
+page.on('request', r => { const u = r.url(); if (!u.startsWith(origin) && !/^(data|blob):/.test(u)) external.push(u); });
+page.on('response', r => { if (r.status() >= 400) notFound.push(`${r.status()} ${r.url()}`); });
+
+await page.goto(`${origin}/index.html`);
+await page.waitForFunction(() => document.getElementById('codeDiv').textContent.includes('void loop'), null, { timeout: 30000 });
+
+const result = await page.evaluate((programs) => {
+  const ws = Blockly.getMainWorkspace();
+  const gen = () => Blockly.Arduino.workspaceToCode(ws);
+  const out = { blocks: {}, programs: {}, errors: [] };
+
+  // Every toolbox block: put it into loop() (Setup category: into setup()).
+  for (const cat of document.querySelectorAll('#toolbox category')) {
+    const catName = cat.getAttribute('name');
+    for (const [i, el] of [...cat.children].filter(c => c.tagName.toLowerCase() === "block").entries()) {
+      const type = el.getAttribute('type');
+      const key = `${catName} #${i + 1} ${type}`;
+      try {
+        ws.clear();
+        const setup = ws.newBlock('arduino_setup'); setup.initSvg(); setup.render();
+        const loop = ws.newBlock('arduino_loop'); loop.initSvg(); loop.render();
+        const block = Blockly.Xml.domToBlock(el.cloneNode(true), ws);
+        if (block.outputConnection) {
+          const print = ws.newBlock('serial_print'); print.initSvg(); print.render();
+          print.getInput('CONTENT').connection.connect(block.outputConnection);
+          loop.getInput('LOOP').connection.connect(print.previousConnection);
+        } else if (block.previousConnection) {
+          (catName === 'Setup' ? setup.getInput('SETUP') : loop.getInput('LOOP')).connection.connect(block.previousConnection);
+        }
+        out.blocks[key] = gen();
+      } catch (e) {
+        out.errors.push(`${key}: ${e.message}`);
+      }
+    }
+  }
+
+  for (const [name, state] of Object.entries(programs)) {
+    try {
+      ws.clear();
+      Blockly.serialization.workspaces.load(state, ws);
+      out.programs[name] = gen();
+    } catch (e) {
+      out.errors.push(`program ${name}: ${e.message}`);
+    }
+  }
+  return out;
+}, programs);
+
+await browser.close();
+server.close();
+
+const failures = [...result.errors];
+for (const [key, code] of Object.entries({ ...result.blocks, ...result.programs })) {
+  if (code.includes('FATAL ERROR')) failures.push(`${key}: ${code.split('\n')[0]}`);
+  if (!code.includes('void setup()') || !code.includes('void loop()')) failures.push(`${key}: no setup()/loop() in generated code`);
+}
+for (const [name, code] of Object.entries(result.programs)) {
+  if (code.includes('// ERROR')) failures.push(`program ${name}: generator reported an error`);
+}
+if (Object.keys(result.programs).length !== Object.keys(programs).length) failures.push('not every sample program generated code');
+failures.push(...pageErrors.map(e => `page error: ${e}`));
+failures.push(...external.map(u => `request outside the app (breaks offline use): ${u}`));
+failures.push(...notFound.filter(u => !u.endsWith('/favicon.ico')).map(u => `missing file: ${u}`));
+
+fs.rmSync(outDir, { recursive: true, force: true });
+for (const [name, code] of Object.entries(result.programs)) {
+  fs.mkdirSync(path.join(outDir, name), { recursive: true });
+  fs.writeFileSync(path.join(outDir, name, `${name}.ino`), code);
+}
+
+console.log(`Toolbox blocks generated: ${Object.keys(result.blocks).length}`);
+console.log(`Sample programs generated: ${Object.keys(result.programs).length} (written to tests/out/)`);
+if (failures.length) {
+  console.error(`\n${failures.length} failure(s):\n  ` + failures.join('\n  '));
+  process.exit(1);
+}
+console.log('OK');

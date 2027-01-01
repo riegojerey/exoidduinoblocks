@@ -58,7 +58,7 @@ Blockly.Blocks['controls_default'] = {
 };
 
 // --- Arduino Generators ---
-Blockly.Arduino['controls_switch'] = function(block) {
+Blockly.Arduino.forBlock['controls_switch'] = function(block) {
   var switch_value = Blockly.Arduino.valueToCode(block, 'SWITCH_VALUE', Blockly.Arduino.ORDER_NONE) || '0';
   var cases_code = Blockly.Arduino.statementToCode(block, 'CASES');
   
@@ -68,7 +68,7 @@ Blockly.Arduino['controls_switch'] = function(block) {
   return code;
 };
 
-Blockly.Arduino['controls_case'] = function(block) {
+Blockly.Arduino.forBlock['controls_case'] = function(block) {
   var case_value = Blockly.Arduino.valueToCode(block, 'CASE_VALUE', Blockly.Arduino.ORDER_NONE) || '0';
   var statements_do = Blockly.Arduino.statementToCode(block, 'DO');
   // For Arduino (C++), string literals in case statements are not directly supported.
@@ -81,7 +81,7 @@ Blockly.Arduino['controls_case'] = function(block) {
   return code;
 };
 
-Blockly.Arduino['controls_default'] = function(block) {
+Blockly.Arduino.forBlock['controls_default'] = function(block) {
   var statements_do = Blockly.Arduino.statementToCode(block, 'DO');
   var code = '  default:\n' +
              Blockly.Arduino.prefixLines(statements_do, '    ') + // Indent statements
