@@ -1,9 +1,10 @@
 # ExoBlocks
 
 <div align="center">
-  <img src="img/simple.png" alt="Simple Configuration Example" width="800"/>
-  <p><em>Simple configuration example: Basic LED blinking with delay</em></p>
+  <img src="img/exoblocks.png" alt="ExoBlocks with the obstacle-avoiding robot example open" width="900"/>
 </div>
+
+**Try it in your browser:** [riegojerey.github.io/exoidduinoblocks](https://riegojerey.github.io/exoidduinoblocks/) · **Windows app:** [latest release](https://github.com/riegojerey/exoidduinoblocks/releases/latest)
 
 ## 🚀 Overview
 
@@ -25,7 +26,11 @@ ExoBlocks is a web-based visual programming environment for Arduino, making it e
   - Preprocessor Directives
   - Switch/Case Statements
 - 📝 **Real-time Code Generation**: See your blocks converted to Arduino code instantly
-- 🔄 **Code Export**: Save your sketches as .ino files
+- ⬆️ **One-click Upload** (desktop app): compiles and uploads with a bundled Arduino CLI, works offline
+- 🖥️ **Serial Monitor**: in the desktop app, and in Chrome or Edge through Web Serial
+- 📚 **Examples**: Blink, button and LED, potentiometer dimmer, servo sweep, night light, obstacle-avoiding robot, serial counter
+- 🔎 **Block search**, undo and redo, copy code, export `.ino`, save and open projects
+- 🧩 **Boards**: Arduino Uno, Nano (new and old bootloader), Mega 2560, Leonardo, Nano Every
 
 ## 🌟 From Simple to Complex
 
@@ -39,19 +44,23 @@ Perfect for beginners starting with basic Arduino concepts:
 - Basic motor control
 
 ### Complex Projects
-Powerful enough for advanced applications:
-
-<div align="center">
-  <img src="img/complex.png" alt="Complex Configuration Example" width="800"/>
-  <p><em>Complex configuration example: Advanced motor control with sensor feedback and PID</em></p>
-</div>
+Powerful enough for advanced applications: motor control with sensor feedback, PID loops, your own functions and switch/case logic.
 
 ## 🚀 Getting Started
 
 ExoBlocks runs in two ways:
 
-- **In the browser** (no install): open [riegojerey.github.io/exoidduinoblocks](https://riegojerey.github.io/exoidduinoblocks/) or `index.html`. You build programs and export the generated `.ino` code. Upload is disabled in the browser.
-- **As the Windows desktop app**: everything the browser version does, plus compiling and uploading to the board through a bundled Arduino CLI (works offline).
+- **In the browser** (no install): open [riegojerey.github.io/exoidduinoblocks](https://riegojerey.github.io/exoidduinoblocks/) or `index.html`. Build programs, export the `.ino` code for the Arduino IDE, and use the Serial Monitor (Chrome or Edge).
+- **As the Windows desktop app**: download the installer or portable EXE from the [releases page](https://github.com/riegojerey/exoidduinoblocks/releases/latest). Everything the browser version does, plus compiling and uploading to the board through a bundled Arduino CLI (works offline).
+
+### Keyboard shortcuts
+
+| Keys | Action |
+|---|---|
+| Ctrl+S | Save the project |
+| Ctrl+U | Upload (desktop app) |
+| Ctrl+Z / Ctrl+Y | Undo / redo |
+| Delete | Delete the selected block |
 
 ### Build the desktop app (Windows)
 
@@ -63,9 +72,21 @@ cd exoidduinoblocks
 powershell -ExecutionPolicy Bypass -File .\setup.ps1
 ```
 
-`setup.ps1` installs the npm packages from `package-lock.json`, downloads Arduino CLI (pinned version, checksum verified) into `arduino-data/`, installs the `arduino:avr` core and the libraries the blocks use into `arduino-data/`, and builds the installer and the portable EXE into `dist/`.
+`setup.ps1` installs the npm packages from `package-lock.json`, downloads Arduino CLI (pinned version, checksum verified) into `arduino-data/`, installs the `arduino:avr` and `arduino:megaavr` cores and the libraries the blocks use into `arduino-data/`, and builds the installer and the portable EXE into `dist/`.
 
 For development, after `setup.ps1` has prepared `arduino-data/` once, run `npm start`.
+
+Releases are built by GitHub Actions (`.github/workflows/release.yml`) on a Windows runner: pushing a tag such as `v1.1.0` builds both EXEs and publishes them as a GitHub release.
+
+### Tests
+
+```bash
+npm ci
+npx playwright-core install chromium
+npm test
+```
+
+`npm test` generates code for every toolbox block, sample program and example (`tests/codegen.test.mjs`) and drives the page with real mouse and keyboard input (`tests/ui.test.mjs`). CI also compiles every generated sketch for every supported board.
 
 ### Start Building
 
@@ -124,8 +145,9 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 * `electron/preload.js`: The only bridge between the page and the main process (the page has no Node access).
 * `setup.ps1`: Windows build script (npm packages, Arduino CLI, AVR core, libraries, installer).
 * `download_deps.ps1`: Refreshes the front-end libraries in `libs/` (Blockly, Prism, Font Awesome).
-* `style.css`: Contains the CSS rules for styling (Pastel Orange theme).
-* `app.js`: Main JavaScript file handling initialization, UI logic, base block definitions (Structure, IO, Time, Serial, Blink).
+* `style.css`: Styling.
+* `app.js`: Initialization, the UI (toolbar, block search, examples, Serial Monitor, upload), board pin lists, base block definitions (Structure, IO, Time, Serial, Blink).
+* `examples.js`: The programs in the Examples menu.
 * `app_motors.js`: JavaScript file containing visual definitions for Motor blocks (L298N, Servo, Stepper).
 * `app_sensor.js`: JavaScript file containing visual definitions for Sensor blocks (Light, Potentiometer, Ultrasonic, Encoder).
 * `libs/generator/`: Folder containing JavaScript files for Arduino code generation logic, split by category:
@@ -142,7 +164,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ## Dependencies
 
 * **Front end** (committed in `libs/`): Blockly 13.5.1, Prism 1.30.0, Font Awesome Free 6.7.2.
-* **Desktop app**: Electron 45, serialport 13, electron-builder 26, Arduino CLI 1.6.1.
+* **Desktop app**: Electron 45, serialport 13, electron-builder 26, Arduino CLI 1.6.1 with the `arduino:avr` and `arduino:megaavr` cores.
 * **Arduino libraries** used by the generated code (installed into the desktop app by `setup.ps1`; install them yourself in the Arduino IDE when you export code):
     * `NewPing` (Ultrasonic Sensor)
     * `Servo`
@@ -152,11 +174,11 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## Browser version limits
 
-The browser version cannot compile or upload. Use **Export** to save the `.ino` file (or copy the code from the preview) and upload it with the Arduino IDE or Arduino CLI, or use the desktop app.
+The browser version cannot compile or upload. Use **Export .ino** (or **Copy**) and upload it with the Arduino IDE or Arduino CLI, or use the desktop app. The Serial Monitor in the browser needs Chrome or Edge on a computer (Web Serial).
 
 ## Future Plans (Ideas)
 
-* Improve UI/UX.
-* Add more sensor and actuator blocks.
-* Implement a Serial Monitor.
+* ESP32 support (its toolchain is several hundred MB, so it would be an optional download).
+* More sensor and actuator blocks (DHT11/22, I2C LCD, NeoPixel).
+* A code signing certificate for the Windows installer.
 

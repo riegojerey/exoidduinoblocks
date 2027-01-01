@@ -40,6 +40,8 @@ const pageErrors = [];
 const external = [];
 const notFound = [];
 page.on('pageerror', e => pageErrors.push(e.message));
+const consoleWarnings = [];
+page.on('console', m => { if (m.type() === 'warning' && /deprecated|Ignoring non-existent|unknown/i.test(m.text())) consoleWarnings.push(m.text().split('\n')[0]); });
 page.on('request', r => { const u = r.url(); if (!u.startsWith(origin) && !/^(data|blob):/.test(u)) external.push(u); });
 page.on('response', r => { if (r.status() >= 400) notFound.push(`${r.status()} ${r.url()}`); });
 
@@ -76,6 +78,18 @@ const result = await page.evaluate((programs) => {
     }
   }
 
+  // Every example in the Examples menu.
+  for (const example of window.EXOBLOCKS_EXAMPLES || []) {
+    try {
+      ws.clear();
+      Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(example.xml), ws);
+      out.programs[`example_${example.id}`] = gen();
+      out.exampleCount = (out.exampleCount || 0) + 1;
+    } catch (e) {
+      out.errors.push(`example ${example.id}: ${e.message}`);
+    }
+  }
+
   for (const [name, state] of Object.entries(programs)) {
     try {
       ws.clear();
@@ -99,8 +113,10 @@ for (const [key, code] of Object.entries({ ...result.blocks, ...result.programs 
 for (const [name, code] of Object.entries(result.programs)) {
   if (code.includes('// ERROR')) failures.push(`program ${name}: generator reported an error`);
 }
-if (Object.keys(result.programs).length !== Object.keys(programs).length) failures.push('not every sample program generated code');
+if (!result.exampleCount) failures.push('no examples found (examples.js not loaded?)');
+if (Object.keys(result.programs).length !== Object.keys(programs).length + (result.exampleCount || 0)) failures.push('not every sample program generated code');
 failures.push(...pageErrors.map(e => `page error: ${e}`));
+failures.push(...[...new Set(consoleWarnings)].map(w => `Blockly warning: ${w}`));
 failures.push(...external.map(u => `request outside the app (breaks offline use): ${u}`));
 failures.push(...notFound.filter(u => !u.endsWith('/favicon.ico')).map(u => `missing file: ${u}`));
 
@@ -111,7 +127,7 @@ for (const [name, code] of Object.entries(result.programs)) {
 }
 
 console.log(`Toolbox blocks generated: ${Object.keys(result.blocks).length}`);
-console.log(`Sample programs generated: ${Object.keys(result.programs).length} (written to tests/out/)`);
+console.log(`Sample programs and examples generated: ${Object.keys(result.programs).length} (written to tests/out/)`);
 if (failures.length) {
   console.error(`\n${failures.length} failure(s):\n  ` + failures.join('\n  '));
   process.exit(1);

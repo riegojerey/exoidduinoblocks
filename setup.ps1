@@ -152,9 +152,12 @@ $env:ARDUINO_DIRECTORIES_DOWNLOADS = Join-Path $arduinoDataDir "downloads"
 Write-Host "Initializing Arduino CLI (core update and AVR core install)..."
 Invoke-Checked "arduino-cli core update-index" { & $arduinoCliPath core update-index --config-file "$configPath" }
 
-# Install core packages - Essential for offline compilation
-Write-Host "Installing arduino:avr core..."
-Invoke-Checked "arduino-cli core install arduino:avr" { & $arduinoCliPath core install arduino:avr --config-file "$configPath" }
+# Install core packages - Essential for offline compilation.
+# arduino:avr = Uno, Nano, Mega, Leonardo; arduino:megaavr = Nano Every.
+foreach ($core in @("arduino:avr", "arduino:megaavr")) {
+    Write-Host "Installing $core core..."
+    Invoke-Checked "arduino-cli core install $core" { & $arduinoCliPath core install $core --config-file "$configPath" }
+}
 
 # Install the libraries the generated sketches #include (into arduino-data/libraries).
 # Encoder is Paul Stoffregen's library (the Encoder block uses its API).
@@ -176,7 +179,7 @@ Write-Host "🏗️ Building the application..." -ForegroundColor Yellow
 
 # Build both portable and installer versions
 Write-Host "Building application (both portable and installer)..."
-Invoke-Checked "electron-builder" { npx electron-builder --win }
+Invoke-Checked "electron-builder" { npx electron-builder --win --publish never }
 
 # Verify build outputs
 $appVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
