@@ -30,7 +30,7 @@ jobs:
         shell: pwsh
         run: |
           $res = "dist\win-unpacked\resources\arduino-data"
-          foreach ($p in @("arduino-cli.exe", "packages\arduino\hardware\avr", "libraries\Servo", "libraries\NewPing", "libraries\Encoder", "libraries\PID")) {
+          foreach ($p in @("arduino-cli.exe", "packages\arduino\hardware\avr", "libraries\Servo", "libraries\NewPing", "libraries\Encoder", "libraries\PID", "libraries\DHT_sensor_library", "libraries\OneWire", "libraries\DallasTemperature", "libraries\IRremote")) {
             if (-not (Test-Path (Join-Path $res $p))) { throw "Missing in the app: $p" }
           }
           if (Test-Path (Join-Path $res "downloads")) { throw "Download cache was bundled into the app" }

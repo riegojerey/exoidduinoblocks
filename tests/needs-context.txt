@@ -1,0 +1,19 @@
+# Toolbox blocks whose code only compiles together with other blocks
+# (a variable, a setup block, a function definition or a surrounding
+# switch/loop). CI compiles every other toolbox block on its own.
+b_Functions_3_procedures_callnoreturn
+b_Functions_4_procedures_callreturn
+b_Functions_5_procedures_ifreturn
+b_Input_Output_6_io_digitalwrite_var
+b_Input_Output_8_io_digitalread_var
+b_Input_Output_10_io_pwm_write_var
+b_Input_Output_12_io_analogread_var
+b_Logic_8_controls_case
+b_Logic_9_controls_default
+b_Logic_10_controls_break
+b_Loops_4_controls_flow_statements
+b_PID_Control_2_pid_compute
+b_PID_Control_3_pid_get_output
+b_PID_Control_4_pid_set_limits
+b_Sensors_6_sensor_ultrasonic_read
+b_Setup_3_io_pinmode_var

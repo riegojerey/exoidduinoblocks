@@ -12,7 +12,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 const WORKSPACE_VERSION = '1.0';
 const STORAGE_KEY = 'arduinoWorkspace';
 const SIDE_WIDTH_KEY = 'exoblocks.sideWidth';
@@ -101,7 +101,22 @@ const DEFAULT_PINS = {
     stepper_setup_2pin: { PIN1: '3', PIN2: '4' },
     stepper_setup_4pin: { PIN1: '8', PIN2: '9', PIN3: '10', PIN4: '11' },
     encoder_init: { CLK_PIN: '2', DT_PIN: '3' },
-    sensor_ultrasonic_init: { TRIG_PIN: '10', ECHO_PIN: '11' }
+    sensor_ultrasonic_init: { TRIG_PIN: '10', ECHO_PIN: '11' },
+    sensor_button: { PIN: '2' },
+    sensor_touch: { PIN: '3' },
+    sensor_dht: { PIN: '4' },
+    sensor_flame: { PIN: '6' },
+    sensor_pir: { PIN: '7' },
+    sensor_ir_obstacle: { PIN: '8' },
+    sensor_line: { PIN: '12' },
+    sensor_ds18b20: { PIN: 'A1' },
+    sensor_ir_remote_received: { PIN: '11' },
+    sensor_soil_moisture: { PIN: 'A0' },
+    sensor_water_level: { PIN: 'A1' },
+    sensor_sound: { PIN: 'A2' },
+    sensor_temperature_analog: { PIN: 'A3' },
+    sensor_joystick_direction: { X_PIN: 'A0', Y_PIN: 'A1' },
+    sensor_joystick_position: { PIN: 'A0' }
 };
 
 function applyDefaultPins() {

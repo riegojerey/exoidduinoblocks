@@ -204,12 +204,34 @@
             <block type="time_micros"></block>
         </category>
         <category name="Sensors" colour="40">
-            <block type="sensor_light_condition"> <field name="STATE">DARK</field> </block>
-            <block type="sensor_light_value"> </block>
-            <block type="sensor_potentiometer"> <field name="UNIT">VALUE</field> </block>
-            <label text="Ultrasonic Sensor" web-class="toolbox-label"></label>
+            <label text="Buttons and touch" web-class="toolbox-label"></label>
+            <block type="sensor_button"><field name="STATE">PRESSED</field></block>
+            <block type="sensor_touch"></block>
+            <label text="Motion, obstacles and lines" web-class="toolbox-label"></label>
+            <block type="sensor_pir"></block>
+            <block type="sensor_ir_obstacle"></block>
+            <block type="sensor_line"><field name="COLOR">BLACK</field></block>
             <block type="sensor_ultrasonic_read"></block>
             <block type="sensor_ultrasonic_max_distance"></block>
+            <label text="Temperature and humidity" web-class="toolbox-label"></label>
+            <block type="sensor_dht"><field name="MODEL">DHT11</field><field name="VALUE">TEMP_C</field></block>
+            <block type="sensor_dht"><field name="MODEL">DHT11</field><field name="VALUE">HUMIDITY</field></block>
+            <block type="sensor_ds18b20"></block>
+            <block type="sensor_temperature_analog"><field name="MODEL">LM35</field></block>
+            <label text="Light, sound, water and flame" web-class="toolbox-label"></label>
+            <block type="sensor_light_condition"> <field name="STATE">DARK</field> </block>
+            <block type="sensor_light_value"> </block>
+            <block type="sensor_sound"></block>
+            <block type="sensor_soil_moisture"><field name="UNIT">PERCENT</field></block>
+            <block type="sensor_water_level"></block>
+            <block type="sensor_flame"></block>
+            <label text="Knobs and joystick" web-class="toolbox-label"></label>
+            <block type="sensor_potentiometer"> <field name="UNIT">VALUE</field> </block>
+            <block type="sensor_joystick_direction"><field name="DIRECTION">UP</field></block>
+            <block type="sensor_joystick_position"></block>
+            <label text="IR remote" web-class="toolbox-label"></label>
+            <block type="sensor_ir_remote_received"></block>
+            <block type="sensor_ir_remote_code"></block>
             <label text="Encoder" web-class="toolbox-label"></label>
             <block type="encoder_read"></block>
             <block type="encoder_write">
@@ -529,6 +551,7 @@
     <script src="libs/generator/pid.js"></script>
     <script src="libs/generator/procedures.js"></script>
     <script src="libs/generator/sensors.js"></script>
+    <script src="libs/generator/sensors_kit.js"></script>
     <script src="libs/generator/servo.js"></script>
     <script src="libs/generator/stepper.js"></script>
     <script src="libs/generator/structure.js"></script>
@@ -542,6 +565,7 @@
     <script src="app_io.js"></script>
     <script src="app_motors.js"></script>
     <script src="app_pid.js"></script>
+    <script src="app_sensors_kit.js"></script>
     <script src="examples.js"></script>
     <script src="app.js"></script>
 </body>

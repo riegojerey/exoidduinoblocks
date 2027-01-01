@@ -19,7 +19,7 @@ Blockly.Arduino.forBlock['procedures_callnoreturn'] = function(block) {
     var args = [];
     var variables = block.getVarModels();
     for (var i = 0; i < variables.length; i++) {
-        args[i] = Blockly.Arduino.valueToCode(block, 'ARG' + i, Blockly.Arduino.ORDER_COMMA) || 'null';
+        args[i] = Blockly.Arduino.valueToCode(block, 'ARG' + i, Blockly.Arduino.ORDER_COMMA) || '0';
     }
     var code = funcName + '(' + args.join(', ') + ');\n';
     return code;
@@ -30,7 +30,7 @@ Blockly.Arduino.forBlock['procedures_callreturn'] = function(block) {
     var args = [];
     var variables = block.getVarModels();
     for (var i = 0; i < variables.length; i++) {
-        args[i] = Blockly.Arduino.valueToCode(block, 'ARG' + i, Blockly.Arduino.ORDER_COMMA) || 'null';
+        args[i] = Blockly.Arduino.valueToCode(block, 'ARG' + i, Blockly.Arduino.ORDER_COMMA) || '0';
     }
     var code = funcName + '(' + args.join(', ') + ')';
     return [code, Blockly.Arduino.ORDER_UNARY_POSTFIX]; // Function call order
@@ -40,7 +40,7 @@ Blockly.Arduino.forBlock['procedures_ifreturn'] = function(block) {
     var condition = Blockly.Arduino.valueToCode(block, 'CONDITION', Blockly.Arduino.ORDER_NONE) || 'false';
     var code = 'if (' + condition + ') {\n';
     if (block.hasReturnValue_) {
-        var value = Blockly.Arduino.valueToCode(block, 'VALUE', Blockly.Arduino.ORDER_NONE) || 'null';
+        var value = Blockly.Arduino.valueToCode(block, 'VALUE', Blockly.Arduino.ORDER_NONE) || '0';
         // Use Blockly.Arduino.INDENT if available, otherwise default to two spaces
         var indent = Blockly.Arduino.INDENT || '  ';
         code += indent + 'return ' + value + ';\n';

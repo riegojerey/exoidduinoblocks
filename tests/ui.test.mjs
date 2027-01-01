@@ -74,7 +74,17 @@ await drag(await blockCenter('servo_write', 'flyout'), { x: 700, y: 560 });
 check('drag a block out of the search results', (await blockTypes()).includes('servo_write'));
 await page.fill('#blockSearch', 'qqqq'); await page.waitForTimeout(400);
 check('search with no match shows a message', await page.evaluate(() => [...document.querySelectorAll('.blocklyFlyoutLabelText')].some(t => t.textContent.includes('No blocks match'))));
+await page.fill('#blockSearch', 'temperature'); await page.waitForTimeout(400);
+const tempBlocks = await page.evaluate(() => Blockly.getMainWorkspace().getToolbox().getFlyout().getWorkspace().getTopBlocks(false).map(b => b.type));
+check('search "temperature" finds DHT, DS18B20 and LM35 blocks', ['sensor_dht', 'sensor_ds18b20', 'sensor_temperature_analog'].every(t => tempBlocks.includes(t)), JSON.stringify(tempBlocks));
 await page.press('#blockSearch', 'Escape');
+
+// New starter-kit sensor: drag "button is pressed" into an if block and check the code
+await page.locator('.blocklyToolboxCategory', { hasText: 'Sensors' }).first().click();
+await page.waitForTimeout(300);
+await page.screenshot({ path: path.join(shotDir, 'ui-sensors.png') });
+await drag(await blockCenter('sensor_pir', 'flyout'), { x: 820, y: 640 });
+check('drag the PIR motion sensor block', (await blockTypes()).includes('sensor_pir'));
 
 // Create a variable with the (custom) dialog
 await page.locator('.blocklyToolboxCategory', { hasText: 'Variables' }).first().click();
