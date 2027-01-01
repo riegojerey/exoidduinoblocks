@@ -159,10 +159,11 @@ Invoke-Checked "arduino-cli core install arduino:avr" { & $arduinoCliPath core i
 # Install the libraries the generated sketches #include (into arduino-data/libraries).
 # Encoder is Paul Stoffregen's library (the Encoder block uses its API).
 Write-Host "Installing required Arduino libraries..."
-$requiredLibraries = @("Servo", "Stepper", "Firmata", "NewPing", "PID", "Encoder")
+$requiredLibraries = @("Servo", "Stepper", "Firmata", "NewPing", "PID", "Encoder",
+    "DHT sensor library", "Adafruit Unified Sensor", "OneWire", "DallasTemperature", "IRremote")
 foreach ($lib in $requiredLibraries) {
     Write-Host "Installing library: $lib"
-    Invoke-Checked "arduino-cli lib install $lib" { & $arduinoCliPath lib install $lib --config-file "$configPath" }
+    Invoke-Checked "arduino-cli lib install $lib" { & $arduinoCliPath lib install "$lib" --config-file "$configPath" }
 }
 Write-Host "Required libraries installation step completed."
 

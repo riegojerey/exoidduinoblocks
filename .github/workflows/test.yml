@@ -48,7 +48,18 @@ jobs:
         run: |
           arduino-cli core update-index
           arduino-cli core install arduino:avr
-          arduino-cli lib install NewPing Servo Stepper Encoder PID
+          arduino-cli lib install NewPing Servo Stepper Encoder PID "DHT sensor library" "Adafruit Unified Sensor" OneWire DallasTemperature IRremote
+
+      # Every toolbox block on its own (catches a block whose code does not compile).
+      - name: Compile every toolbox block for Arduino Uno
+        run: |
+          n=0
+          for sketch in tests/out-blocks/*/; do
+            grep -qx "$(basename "$sketch")" tests/needs-context.txt && continue
+            arduino-cli compile --fqbn arduino:avr:uno "$sketch" > /tmp/compile.log 2>&1 || { echo "::error::$sketch"; cat /tmp/compile.log; exit 1; }
+            n=$((n+1))
+          done
+          echo "compiled $n block sketches"
 
       # Every board in the Board menu, every sample program and example.
       - name: Compile for every supported board

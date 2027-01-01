@@ -125,8 +125,16 @@ for (const [name, code] of Object.entries(result.programs)) {
   fs.mkdirSync(path.join(outDir, name), { recursive: true });
   fs.writeFileSync(path.join(outDir, name, `${name}.ino`), code);
 }
+// One sketch per toolbox block (tests/out-blocks), so CI can compile each block's code.
+const blocksDir = path.join(here, 'out-blocks');
+fs.rmSync(blocksDir, { recursive: true, force: true });
+for (const [key, code] of Object.entries(result.blocks)) {
+  const name = 'b_' + key.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
+  fs.mkdirSync(path.join(blocksDir, name), { recursive: true });
+  fs.writeFileSync(path.join(blocksDir, name, `${name}.ino`), code);
+}
 
-console.log(`Toolbox blocks generated: ${Object.keys(result.blocks).length}`);
+console.log(`Toolbox blocks generated: ${Object.keys(result.blocks).length} (one sketch each in tests/out-blocks/)`);
 console.log(`Sample programs and examples generated: ${Object.keys(result.programs).length} (written to tests/out/)`);
 if (failures.length) {
   console.error(`\n${failures.length} failure(s):\n  ` + failures.join('\n  '));

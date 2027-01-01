@@ -18,7 +18,7 @@ ExoBlocks is a web-based visual programming environment for Arduino, making it e
   - Serial Communication
   - Time Functions
   - Motor Controls (DC, Servo, Stepper)
-  - Sensor Integration
+  - Sensors from common starter kits: push button, touch (TTP223), PIR motion, IR obstacle, line tracker, ultrasonic (HC-SR04), DHT11/DHT22, DS18B20, LM35/TMP36, light (LDR), sound, soil moisture, water level, flame, potentiometer, joystick, IR remote
   - PID Control
 - 🛠️ **Advanced Features**:
   - Custom Function Creation
@@ -28,7 +28,7 @@ ExoBlocks is a web-based visual programming environment for Arduino, making it e
 - 📝 **Real-time Code Generation**: See your blocks converted to Arduino code instantly
 - ⬆️ **One-click Upload** (desktop app): compiles and uploads with a bundled Arduino CLI, works offline
 - 🖥️ **Serial Monitor**: in the desktop app, and in Chrome or Edge through Web Serial
-- 📚 **Examples**: Blink, button and LED, potentiometer dimmer, servo sweep, night light, obstacle-avoiding robot, serial counter
+- 📚 **Examples**: Blink, button and LED, potentiometer dimmer, servo sweep, night light, thermometer (DHT11), plant watering alert, motion alarm, IR remote codes, obstacle-avoiding robot, line follower, serial counter
 - 🔎 **Block search**, undo and redo, copy code, export `.ino`, save and open projects
 - 🧩 **Boards**: Arduino Uno, Nano (new and old bootloader), Mega 2560, Leonardo
 
@@ -148,6 +148,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 * `style.css`: Styling.
 * `app.js`: Initialization, the UI (toolbar, block search, examples, Serial Monitor, upload), board pin lists, base block definitions (Structure, IO, Time, Serial, Blink).
 * `examples.js`: The programs in the Examples menu.
+* `app_sensors_kit.js` and `libs/generator/sensors_kit.js`: Starter-kit sensor blocks and their code. Each block sets up its own pin and library, so one block is enough to read a sensor.
 * `app_motors.js`: JavaScript file containing visual definitions for Motor blocks (L298N, Servo, Stepper).
 * `app_sensor.js`: JavaScript file containing visual definitions for Sensor blocks (Light, Potentiometer, Ultrasonic, Encoder).
 * `libs/generator/`: Folder containing JavaScript files for Arduino code generation logic, split by category:
@@ -171,6 +172,9 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
     * `Stepper`
     * `Encoder` (by Paul Stoffregen)
     * `PID` (PID_v1 by Brett Beauregard)
+    * `DHT sensor library` and `Adafruit Unified Sensor` (DHT11/DHT22)
+    * `OneWire` and `DallasTemperature` (DS18B20)
+    * `IRremote` (IR remote receiver)
 
 ## Browser version limits
 
@@ -179,6 +183,6 @@ The browser version cannot compile or upload. Use **Export .ino** (or **Copy**) 
 ## Future Plans (Ideas)
 
 * Nano Every and ESP32 support. Each needs its own compiler (about 200 MB installed for Nano Every, several hundred MB for ESP32), so they should be optional downloads rather than part of the installer.
-* More sensor and actuator blocks (DHT11/22, I2C LCD, NeoPixel).
+* Output blocks for common kit parts: buzzer (tone), RGB LED, I2C LCD, NeoPixel.
 * A code signing certificate for the Windows installer.
 

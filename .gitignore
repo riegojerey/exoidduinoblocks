@@ -103,3 +103,4 @@ inventory.yaml
 
 # Test output
 tests/out/
+tests/out-blocks/

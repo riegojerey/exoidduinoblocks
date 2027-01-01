@@ -1,3 +1,31 @@
+## ExoBlocks 1.2.0
+
+### New sensor blocks
+Blocks for the sensors found in most Arduino starter kits. Each block only needs the pin it is wired to: the pin mode, library and setup code are added automatically, and the tooltip explains the wiring.
+
+- Push button (uses the internal pull-up: wire the button between the pin and GND)
+- Touch sensor (TTP223)
+- PIR motion sensor (HC-SR501)
+- IR obstacle sensor (FC-51)
+- Line tracking sensor (TCRT5000)
+- Temperature and humidity: DHT11 / DHT22, DS18B20 waterproof probe, LM35 / TMP36
+- Sound level, soil moisture (percent or raw), water level, flame sensor
+- Joystick: direction (up, down, left, right, middle) and position (-100 to 100)
+- IR remote: "button pressed" and "button code"
+
+Sensors are grouped in the toolbox (buttons, motion, temperature, light/sound/water, joystick, IR remote) and can be found with Find a block.
+
+### New examples
+Thermometer (DHT11), Plant watering alert, Motion alarm, IR remote codes, Line follower.
+
+### Fixed
+- Function call and return blocks with an empty input produced `null`, which is not valid Arduino code; they now use `0`.
+
+### Install
+Download **ExoBlocks Setup 1.2.0.exe** (installer) or **ExoBlocks-1.2.0-portable.exe** (no install). Windows may warn that the app is from an unknown publisher because it is not code signed yet: choose More info > Run anyway.
+
+---
+
 ## ExoBlocks 1.1.0
 
 ### New

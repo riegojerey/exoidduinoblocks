@@ -116,6 +116,78 @@
             )
         },
         {
+            id: 'thermometer',
+            title: 'Thermometer (DHT11)',
+            description: 'Prints the temperature and humidity from a DHT11 on pin 4 every two seconds. Open the Serial Monitor at 9600 baud.',
+            xml: xml(
+                setup(9600),
+                loop(`<block type="serial_print"><field name="NEW_LINE">FALSE</field><value name="CONTENT">${text('Temperature (C): ')}</value>
+                    <next>${print(`<block type="sensor_dht"><field name="MODEL">DHT11</field><field name="PIN">4</field><field name="VALUE">TEMP_C</field></block>`,
+                    `<block type="serial_print"><field name="NEW_LINE">FALSE</field><value name="CONTENT">${text('Humidity (%): ')}</value>
+                    <next>${print(`<block type="sensor_dht"><field name="MODEL">DHT11</field><field name="PIN">4</field><field name="VALUE">HUMIDITY</field></block>`, delay(2000))}</next></block>`)}</next></block>`)
+            )
+        },
+        {
+            id: 'plant_monitor',
+            title: 'Plant watering alert',
+            description: 'Lights the LED on pin 13 when the soil sensor on A0 reads below 30% moisture, and prints the value.',
+            xml: xml(
+                setup(9600, pinMode(13, 'OUTPUT')),
+                loop(`<block type="variables_set"><field name="TYPE">int</field><field name="VAR">moisture</field>
+                    <value name="VALUE"><block type="sensor_soil_moisture"><field name="PIN">A0</field><field name="UNIT">PERCENT</field></block></value>
+                    <next>${print(getVar('moisture'), `<block type="logic_if_else">
+                        <value name="IF"><block type="logic_compare"><field name="OP">LT</field><value name="A">${getVar('moisture')}</value><value name="B">${numBlock(30)}</value></block></value>
+                        <statement name="DO">${digitalWrite(13, 'HIGH')}</statement>
+                        <statement name="ELSE">${digitalWrite(13, 'LOW')}</statement>
+                        <next>${delay(1000)}</next>
+                    </block>`)}</next>
+                </block>`)
+            )
+        },
+        {
+            id: 'motion_alarm',
+            title: 'Motion alarm',
+            description: 'A PIR sensor on pin 7 turns on the LED on pin 13 and prints a message when it sees movement.',
+            xml: xml(
+                setup(9600, pinMode(13, 'OUTPUT')),
+                loop(`<block type="logic_if_else">
+                    <value name="IF"><block type="sensor_pir"><field name="PIN">7</field></block></value>
+                    <statement name="DO">${digitalWrite(13, 'HIGH', print(text('Motion!'), delay(500)))}</statement>
+                    <statement name="ELSE">${digitalWrite(13, 'LOW')}</statement>
+                </block>`)
+            )
+        },
+        {
+            id: 'ir_remote',
+            title: 'IR remote codes',
+            description: 'Prints the code of each button you press on an IR remote (receiver on pin 11). Open the Serial Monitor at 9600 baud.',
+            xml: xml(
+                setup(9600),
+                loop(`<block type="controls_if">
+                    <value name="IF0"><block type="sensor_ir_remote_received"><field name="PIN">11</field></block></value>
+                    <statement name="DO0"><block type="serial_print"><field name="NEW_LINE">FALSE</field><value name="CONTENT">${text('Button code: ')}</value>
+                        <next>${print('<block type="sensor_ir_remote_code"></block>')}</next></block></statement>
+                </block>`)
+            )
+        },
+        {
+            id: 'line_follower',
+            title: 'Line follower',
+            description: 'Two line sensors (left on pin 2, right on pin 3) steer an L298N robot along a black line.',
+            xml: xml(
+                setup(9600, `<block type="l298n_attach"><field name="VAR">car</field><field name="ENA">5</field><field name="IN1">4</field><field name="IN2">7</field><field name="ENB">6</field><field name="IN3">8</field><field name="IN4">12</field></block>`),
+                loop(`<block type="logic_if_else">
+                    <value name="IF"><block type="sensor_line"><field name="PIN">2</field><field name="COLOR">BLACK</field></block></value>
+                    <statement name="DO">${speed('A', 0, speed('B', 160, motor('B', 'FORWARD')))}</statement>
+                    <statement name="ELSE"><block type="logic_if_else">
+                        <value name="IF"><block type="sensor_line"><field name="PIN">3</field><field name="COLOR">BLACK</field></block></value>
+                        <statement name="DO">${speed('A', 160, speed('B', 0, motor('A', 'FORWARD')))}</statement>
+                        <statement name="ELSE">${speed('A', 160, speed('B', 160, motor('A', 'FORWARD', motor('B', 'FORWARD'))))}</statement>
+                    </block></statement>
+                </block>`)
+            )
+        },
+        {
             id: 'serial_counter',
             title: 'Serial counter',
             description: 'Counts up once a second and prints the number. Open the Serial Monitor at 9600 baud to watch it.',
