@@ -58,6 +58,19 @@ Blockly.Blocks['controls_default'] = {
 };
 
 // --- Arduino Generators ---
+
+// Body of a case/default: indented under the label, with an automatic break
+// unless the user's blocks already end with one (that used to emit break; twice).
+function caseBody(statements) {
+  var body = statements.replace(/\s+$/, '');
+  var lines = body ? body.split('\n') : [];
+  var indent = Math.min.apply(null, lines.filter(function(l) { return l.trim(); }).map(function(l) { return l.match(/^ */)[0].length; }).concat([99]));
+  lines = lines.map(function(l) { return '    ' + l.slice(indent === 99 ? 0 : indent); });
+  var endsWithBreak = lines.length && /^\s*(break|return\b[^;]*);\s*$/.test(lines[lines.length - 1]);
+  if (!endsWithBreak) lines.push('    break;');
+  return lines.join('\n') + '\n';
+}
+
 Blockly.Arduino.forBlock['controls_switch'] = function(block) {
   var switch_value = Blockly.Arduino.valueToCode(block, 'SWITCH_VALUE', Blockly.Arduino.ORDER_NONE) || '0';
   var cases_code = Blockly.Arduino.statementToCode(block, 'CASES');
@@ -75,16 +88,10 @@ Blockly.Arduino.forBlock['controls_case'] = function(block) {
   // If using strings, they typically need to be converted to char or be part of if-else chains within cases for complex strings.
   // For simplicity, we'll assume numeric or char values here. If it's a string block, it will be quoted.
   // User needs to ensure the type matches what switch can handle (ints, chars).
-  var code = '  case ' + case_value + ':\n' +
-             Blockly.Arduino.prefixLines(statements_do, '    ') + // Indent statements
-             '    break;\n'; // Automatic break
-  return code;
+  return '  case ' + case_value + ':\n' + caseBody(statements_do);
 };
 
 Blockly.Arduino.forBlock['controls_default'] = function(block) {
   var statements_do = Blockly.Arduino.statementToCode(block, 'DO');
-  var code = '  default:\n' +
-             Blockly.Arduino.prefixLines(statements_do, '    ') + // Indent statements
-             '    break;\n'; // Automatic break
-  return code;
+  return '  default:\n' + caseBody(statements_do);
 }; 

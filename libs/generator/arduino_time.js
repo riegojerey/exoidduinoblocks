@@ -30,19 +30,6 @@ Blockly.Arduino.forBlock['time_delay'] = function(block) {
 };
 
 // Time Delay Microseconds Block
-Blockly.Blocks['time_delaymicros'] = {
-    init: function() {
-        this.appendValueInput("DELAY_TIME_MICRO")
-            .setCheck("Number")
-            .appendField("Delay Microseconds");
-        this.setInputsInline(true);
-        this.setPreviousStatement(true, null);
-        this.setNextStatement(true, null);
-        this.setColour(180);
-        this.setTooltip("Pause the program for a specified number of microseconds");
-        this.setHelpUrl("https://www.arduino.cc/reference/en/language/functions/time/delaymicroseconds/");
-    }
-};
 
 // Generator for time_delaymicros block
 Blockly.Arduino.forBlock['time_delaymicros'] = function(block) {
@@ -51,16 +38,6 @@ Blockly.Arduino.forBlock['time_delaymicros'] = function(block) {
 };
 
 // Time Millis Block
-Blockly.Blocks['time_millis'] = {
-    init: function() {
-        this.appendDummyInput()
-            .appendField("Milliseconds since start");
-        this.setOutput(true, "Number");
-        this.setColour(180);
-        this.setTooltip("Returns the number of milliseconds since the Arduino board began running the current program");
-        this.setHelpUrl("https://www.arduino.cc/reference/en/language/functions/time/millis/");
-    }
-};
 
 // Generator for time_millis block
 Blockly.Arduino.forBlock['time_millis'] = function(block) {
@@ -68,16 +45,6 @@ Blockly.Arduino.forBlock['time_millis'] = function(block) {
 };
 
 // Time Micros Block
-Blockly.Blocks['time_micros'] = {
-    init: function() {
-        this.appendDummyInput()
-            .appendField("Microseconds since start");
-        this.setOutput(true, "Number");
-        this.setColour(180);
-        this.setTooltip("Returns the number of microseconds since the Arduino board began running the current program");
-        this.setHelpUrl("https://www.arduino.cc/reference/en/language/functions/time/micros/");
-    }
-};
 
 // Generator for time_micros block
 Blockly.Arduino.forBlock['time_micros'] = function(block) {
