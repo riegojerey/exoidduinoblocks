@@ -1,43 +1,41 @@
 /**
- * ExoBlocks - Blockly Web Editor for Arduino
- * Main application logic.
- * Assumes generator logic is loaded from separate files in libs/generator/.
- * Assumes motor block definitions are loaded from app_motors.js.
- * Defines visuals for standard Arduino blocks, Blink block, and Sensor blocks.
- * Uses DOMContentLoaded to ensure HTML is ready before initialize() runs.
+ * ExoBlocks: Blockly editor for Arduino.
+ *
+ * Runs in two places:
+ *  - the browser (GitHub Pages): build programs, see and export the code,
+ *    and use the Serial Monitor through Web Serial (Chrome/Edge);
+ *  - the desktop app (Electron): also compile and upload through the bundled
+ *    Arduino CLI. electron/preload.js exposes window.exoBridge for that.
+ *
+ * Block visuals live in app_*.js and libs/generator/*.js, code generators in
+ * libs/generator/*.js, example programs in examples.js.
  */
-
 'use strict';
 
-// --- Global Variables ---
-let workspace = null;
-let currentCode = '';
-let serialPort = null;
-let serialWriter = null;
-let serialReader = null;
-let selectedBoard = 'uno'; // Default board
-const WORKSPACE_VERSION = '1.0'; // Add version tracking
+const APP_VERSION = '1.1.0';
+const WORKSPACE_VERSION = '1.0';
+const STORAGE_KEY = 'arduinoWorkspace';
+const SIDE_WIDTH_KEY = 'exoblocks.sideWidth';
 
-// --- IPC Setup ---
-// In the Electron app, electron/preload.js exposes window.exoBridge (the renderer
-// has no Node access). In a plain browser (GitHub Pages) it is absent and the
-// hardware features are disabled.
-let ipcRenderer = null;
-if (window.exoBridge && window.exoBridge.isElectron) {
-    ipcRenderer = window.exoBridge;
-    ipcRenderer.send('renderer-ready');
-    console.log('app.js: Electron bridge available.');
-} else {
-    console.log('app.js: Running in web mode (no Electron bridge).');
-    ipcRenderer = {
-        invoke: async (channel) => {
-            console.warn('IPC Fallback: invoke called for channel:', channel);
-            throw new Error('Not available in web mode');
-        },
-        send: () => {},
-        on: () => () => {},
-        isElectron: false
-    };
+const bridge = (window.exoBridge && window.exoBridge.isElectron) ? window.exoBridge : null;
+const isDesktop = !!bridge;
+
+let workspace = null;
+let selectedBoard = 'uno';
+let currentCode = '';
+
+// --- Boards ---
+const BOARDS = {
+    uno: { name: 'Arduino Uno', fqbn: 'arduino:avr:uno' },
+    nano: { name: 'Arduino Nano', fqbn: 'arduino:avr:nano' },
+    nano_old: { name: 'Arduino Nano (old bootloader)', fqbn: 'arduino:avr:nano:cpu=atmega328old' },
+    mega: { name: 'Arduino Mega 2560', fqbn: 'arduino:avr:mega' },
+    leonardo: { name: 'Arduino Leonardo', fqbn: 'arduino:avr:leonardo' },
+    nano_every: { name: 'Arduino Nano Every', fqbn: 'arduino:megaavr:nona4809' }
+};
+
+function getBoardFqbn(boardId) {
+    return (BOARDS[boardId] || BOARDS.uno).fqbn;
 }
 
 // --- Board Pin Definitions ---
@@ -52,6 +50,18 @@ const boardPins = {
         pwm: [ ["3", "3"], ["5", "5"], ["6", "6"], ["9", "9"], ["10", "10"], ["11", "11"] ],
         analog: [ ["A0", "A0"], ["A1", "A1"], ["A2", "A2"], ["A3", "A3"], ["A4", "A4"], ["A5", "A5"], ["A6", "A6"], ["A7", "A7"] ] // Nano has more analog inputs
     },
+    // Arduino Leonardo (ATmega32u4)
+    leonardo: {
+        digital: [["0 (RX)", "0"], ["1 (TX)", "1"], ["2 (SDA)", "2"], ["3 (PWM/SCL)", "3"], ["4", "4"], ["5 (PWM)", "5"], ["6 (PWM)", "6"], ["7", "7"], ["8", "8"], ["9 (PWM)", "9"], ["10 (PWM)", "10"], ["11 (PWM)", "11"], ["12", "12"], ["13 (PWM/LED)", "13"], ["A0", "A0"], ["A1", "A1"], ["A2", "A2"], ["A3", "A3"], ["A4", "A4"], ["A5", "A5"]],
+        pwm: [ ["3", "3"], ["5", "5"], ["6", "6"], ["9", "9"], ["10", "10"], ["11", "11"], ["13", "13"] ],
+        analog: [ ["A0", "A0"], ["A1", "A1"], ["A2", "A2"], ["A3", "A3"], ["A4", "A4"], ["A5", "A5"] ]
+    },
+    // Arduino Nano Every (ATmega4809): PWM on 3, 5, 6, 9, 10
+    nano_every: {
+        digital: [["0 (RX)", "0"], ["1 (TX)", "1"], ["2", "2"], ["3 (PWM)", "3"], ["4", "4"], ["5 (PWM)", "5"], ["6 (PWM)", "6"], ["7", "7"], ["8", "8"], ["9 (PWM)", "9"], ["10 (PWM)", "10"], ["11", "11"], ["12", "12"], ["13 (LED)", "13"], ["A0", "A0"], ["A1", "A1"], ["A2", "A2"], ["A3", "A3"], ["A4", "A4"], ["A5", "A5"], ["A6", "A6"], ["A7", "A7"]],
+        pwm: [ ["3", "3"], ["5", "5"], ["6", "6"], ["9", "9"], ["10", "10"] ],
+        analog: [ ["A0", "A0"], ["A1", "A1"], ["A2", "A2"], ["A3", "A3"], ["A4", "A4"], ["A5", "A5"], ["A6", "A6"], ["A7", "A7"] ]
+    },
     mega: {
         digital: [
             ["0 (RX)", "0"], ["1 (TX)", "1"], ["2 (PWM)", "2"], ["3 (PWM)", "3"], ["4 (PWM)", "4"], ["5 (PWM)", "5"], ["6 (PWM)", "6"], ["7 (PWM)", "7"], ["8 (PWM)", "8"], ["9 (PWM)", "9"], ["10 (PWM)", "10"], ["11 (PWM)", "11"], ["12 (PWM)", "12"], ["13 (PWM/LED)", "13"],
@@ -64,21 +74,15 @@ const boardPins = {
         analog: [ ["A0", "A0"], ["A1", "A1"], ["A2", "A2"], ["A3", "A3"], ["A4", "A4"], ["A5", "A5"], ["A6", "A6"], ["A7", "A7"], ["A8", "A8"], ["A9", "A9"], ["A10", "A10"], ["A11", "A11"], ["A12", "A12"], ["A13", "A13"], ["A14", "A14"], ["A15", "A15"] ]
     }
 };
+boardPins.nano_old = boardPins.nano;
 
-// Function generators for dropdowns - Define them in the global scope
-window.getDigitalPinOptions = function() { 
-    return boardPins[selectedBoard]?.digital || boardPins['uno'].digital; 
-};
+// Pin dropdown generators. Blocks keep a reference to these functions, so the
+// options follow the selected board.
+window.getDigitalPinOptions = function() { return (boardPins[selectedBoard] || boardPins.uno).digital; };
+window.getAnalogPinOptions = function() { return (boardPins[selectedBoard] || boardPins.uno).analog; };
+window.getPWMPinOptions = function() { return (boardPins[selectedBoard] || boardPins.uno).pwm; };
 
-window.getAnalogPinOptions = function() { 
-    return boardPins[selectedBoard]?.analog || boardPins['uno'].analog; 
-};
-
-window.getPWMPinOptions = function() { 
-    return boardPins[selectedBoard]?.pwm || boardPins['uno'].pwm; 
-};
-
-// --- Define HSL Colors Globally ---
+// --- Block colours (also read by app_motors.js) ---
 const LOGIC_HUE = 210;
 const LOOPS_HUE = 120;
 const MATH_HUE = 230;
@@ -94,660 +98,135 @@ const ARDUINO_SERIAL_HUE = 170; // Teal/Blue
 const SENSORS_HUE = 40; // New color for Sensors (Orange/Yellow)
 const MOTORS_HUE = "#FF6680"; // Custom Color for Motors
 
-// --- Custom Prompt for Electron ---
-/**
- * Creates and shows a custom modal for getting user input.
- * @param {string} message The message to display to the user.
- * @param {string} defaultValue The default value for the input field.
- * @param {function(string|null)} callback The function to call with the user's input.
- */
-function showCustomPrompt(message, defaultValue, callback) {
-    // Create modal elements
-    const modalOverlay = document.createElement('div');
-    modalOverlay.id = 'customPromptOverlay';
-    modalOverlay.style.position = 'fixed';
-    modalOverlay.style.left = '0';
-    modalOverlay.style.top = '0';
-    modalOverlay.style.width = '100%';
-    modalOverlay.style.height = '100%';
-    modalOverlay.style.backgroundColor = 'rgba(0,0,0,0.5)';
-    modalOverlay.style.zIndex = '1000';
-    modalOverlay.style.display = 'flex';
-    modalOverlay.style.justifyContent = 'center';
-    modalOverlay.style.alignItems = 'center';
+// Default pins for blocks that have pin dropdowns. Without these a dropdown
+// starts on its first option, pin 0, which is the USB serial RX line on
+// Uno/Nano: the sketch compiles but Serial output is garbled and uploads can fail.
+// Pins 2 and 3 are the interrupt pins the Encoder library needs.
+const DEFAULT_PINS = {
+    servo_attach: { PIN: '9' },
+    l298n_attach: { ENA: '5', IN1: '4', IN2: '7', ENB: '6', IN3: '8', IN4: '12' },
+    stepper_setup_2pin: { PIN1: '3', PIN2: '4' },
+    stepper_setup_4pin: { PIN1: '8', PIN2: '9', PIN3: '10', PIN4: '11' },
+    encoder_init: { CLK_PIN: '2', DT_PIN: '3' },
+    sensor_ultrasonic_init: { TRIG_PIN: '10', ECHO_PIN: '11' }
+};
 
-    const modalDialog = document.createElement('div');
-    modalDialog.id = 'customPromptDialog';
-    modalDialog.style.background = '#fff';
-    modalDialog.style.padding = '20px';
-    modalDialog.style.borderRadius = '8px';
-    modalDialog.style.boxShadow = '0 2px 10px rgba(0,0,0,0.1)';
-    modalDialog.style.minWidth = '300px';
-
-    const messageP = document.createElement('p');
-    messageP.textContent = message;
-    messageP.style.marginBottom = '10px';
-
-    const inputField = document.createElement('input');
-    inputField.type = 'text';
-    inputField.value = defaultValue;
-    inputField.style.width = 'calc(100% - 10px)';
-    inputField.style.padding = '8px';
-    inputField.style.marginBottom = '15px';
-    inputField.style.border = '1px solid #ccc';
-    inputField.style.borderRadius = '4px';
-
-    const buttonsDiv = document.createElement('div');
-    buttonsDiv.style.textAlign = 'right';
-
-    const okButton = document.createElement('button');
-    okButton.textContent = 'OK';
-    okButton.style.padding = '8px 15px';
-    okButton.style.marginLeft = '10px';
-    okButton.style.border = 'none';
-    okButton.style.borderRadius = '4px';
-    okButton.style.backgroundColor = '#4CAF50'; /* Green */
-    okButton.style.color = 'white';
-    okButton.style.cursor = 'pointer';
-
-
-    const cancelButton = document.createElement('button');
-    cancelButton.textContent = 'Cancel';
-    cancelButton.style.padding = '8px 15px';
-    cancelButton.style.border = 'none';
-    cancelButton.style.borderRadius = '4px';
-    cancelButton.style.backgroundColor = '#f44336'; /* Red */
-    cancelButton.style.color = 'white';
-    cancelButton.style.cursor = 'pointer';
-
-    // Event listeners
-    const closeModal = (value) => {
-        document.body.removeChild(modalOverlay);
-        callback(value);
-    };
-
-    okButton.onclick = () => closeModal(inputField.value);
-    cancelButton.onclick = () => closeModal(null);
-    modalOverlay.onclick = (event) => {
-        if (event.target === modalOverlay) {
-            closeModal(null); // Close if clicked outside dialog
-        }
-    };
-    inputField.onkeydown = (event) => {
-        if (event.key === 'Enter') {
-            closeModal(inputField.value);
-        } else if (event.key === 'Escape') {
-            closeModal(null);
-        }
-    };
-    
-    // Assemble modal
-    buttonsDiv.appendChild(cancelButton);
-    buttonsDiv.appendChild(okButton);
-    modalDialog.appendChild(messageP);
-    modalDialog.appendChild(inputField);
-    modalDialog.appendChild(buttonsDiv);
-    modalOverlay.appendChild(modalDialog);
-    document.body.appendChild(modalOverlay);
-    inputField.focus();
-    inputField.select();
-}
-
-// --- Main Initialization Function ---
-function initialize() {
-    console.log("DOM parsed. Attempting to initialize ExoBlocks...");
-    const boardSelector = document.getElementById('boardSelector');
-    selectedBoard = boardSelector ? boardSelector.value : 'uno';
-
-    // --- Check for Electron IPC ---
-    if (!ipcRenderer.isElectron) {
-        showStatus("Running in web mode. Hardware features are disabled.", "warning");
-        disableElement('refreshPortsButton', true);
-        disableElement('portSelector', true);
-        disableElement('uploadButton', true);
-        disableElement('serialButton', true);
-    } else {
-        showStatus("Running in Electron mode. Hardware features are enabled.", "info");
-        // Enable hardware-dependent buttons
-        disableElement('refreshPortsButton', false);
-        disableElement('portSelector', false);
-        disableElement('uploadButton', false);
-        disableElement('serialButton', false);
-    }
-
-    // --- Ensure Arduino Generator is initialized ---
-    if (typeof Blockly === 'undefined') {
-        showStatus("Error: Blockly core not loaded.", "error");
-        return;
-    }
-    
-    if (typeof Blockly.Arduino === 'undefined' || !(Blockly.Arduino instanceof Blockly.CodeGenerator)) {
-        console.log("Arduino generator not initialized. Initializing now...");
-        try {
-            initializeArduinoGenerator();
-        } catch (e) {
-            console.error("Failed to initialize Arduino generator:", e);
-            showStatus("Error: Failed to initialize Arduino code generator.", "error");
-            return;
-        }
-    }
-
-    // --- Register Block Definitions ---
-    console.log("Initializing block definitions...");
-    defineAllBlocks();
-    
-    // Initialize sensor blocks first
-    if (typeof defineSensorBlocks === "function") {
-        console.log("Initializing sensor blocks...");
-        defineSensorBlocks();
-    } else {
-        console.error("defineSensorBlocks function not found. Ensure app_sensor.js is loaded before app.js.");
-        showStatus("Error: Sensor block definitions failed to load.", "error");
-    }
-    
-    // Then initialize motor blocks
-    if (typeof defineMotorBlocks === "function") {
-        console.log("Initializing motor blocks...");
-        defineMotorBlocks();
-    } else {
-        console.error("defineMotorBlocks function not found. Ensure app_motors.js is loaded before app.js.");
-        showStatus("Error: Motor block definitions failed to load.", "error");
-    }
-
-    // --- Configure and Inject Blockly ---
-    const blocklyDiv = document.getElementById('blocklyDiv');
-    const toolbox = document.getElementById('toolbox');
-    const blocklyOptions = {
-        toolbox: toolbox,
-        // Serve icons/sounds locally so the Electron build works offline
-        // (Blockly's default media path is a remote CDN).
-        media: 'libs/blockly/media/',
-        renderer: 'zelos',
-        theme: Blockly.Themes.Classic,
-        grid: { spacing: 20, length: 3, colour: '#ccc', snap: true },
-        zoom: { controls: true, wheel: true, startScale: 1.0, maxScale: 3, minScale: 0.3, scaleSpeed: 1.2 },
-        maxInstances: {
-            'arduino_setup': 1,
-            'arduino_loop': 1
-        },
-        maxBlocks: 1000, // Prevent excessive block count
-        trashcan: true,
-        maxTrashcanContents: 50, // Limit undo stack size
-        move: {
-            scrollbars: true,
-            drag: true,
-            wheel: true
-        }
-    };
-
-    try {
-        // Inject the workspace
-        workspace = Blockly.inject(blocklyDiv, blocklyOptions);
-        console.log("Blockly workspace injected.");
-
-        // Override Blockly's default prompt
-        if (ipcRenderer.isElectron) { // Only override in Electron environment
-            console.log("Overriding Blockly.dialog.prompt for Electron environment.");
-            Blockly.dialog.setPrompt(showCustomPrompt);
-            Blockly.dialog.setAlert((message, callback) => {
-                 showStatus(message, 'warning'); // Use existing status for alerts
-                 if (callback) callback();
-            });
-            // Confirm dialogs (e.g. "Delete all blocks?") use Blockly's default, which
-            // works in Electron; the old override answered "yes" without asking.
-        }
-
-        // Add default blocks with shadow blocks
-        const setupBlock = workspace.newBlock('arduino_setup');
-        setupBlock.initSvg();
-        setupBlock.render();
-
-        const loopBlock = workspace.newBlock('arduino_loop');
-        loopBlock.initSvg();
-        loopBlock.render();
-
-        // Load saved workspace if it exists
-        const savedWorkspace = localStorage.getItem('arduinoWorkspace');
-        if (savedWorkspace) {
-            try {
-                const workspaceData = JSON.parse(savedWorkspace);
-                // Check workspace version
-                if (workspaceData.version && workspaceData.version !== WORKSPACE_VERSION) {
-                    console.warn(`Workspace version mismatch: ${workspaceData.version} vs ${WORKSPACE_VERSION}`);
-                    showStatus("Workspace version mismatch. Some blocks may not work correctly.", "warning");
-                }
-                Blockly.serialization.workspaces.load(workspaceData, workspace);
-                console.log("Restored saved workspace");
-            } catch (e) {
-                console.error("Failed to restore workspace:", e);
-                showStatus("Failed to restore workspace: " + e.message, "error");
-                // If restore fails, proceed with default blocks
-                createDefaultBlocks();
+function applyDefaultPins() {
+    for (const [type, fields] of Object.entries(DEFAULT_PINS)) {
+        const def = Blockly.Blocks[type];
+        if (!def || def.__exoDefaultPins) continue;
+        const originalInit = def.init;
+        def.init = function() {
+            originalInit.call(this);
+            for (const [name, value] of Object.entries(fields)) {
+                const field = this.getField(name);
+                if (field && field.getOptions(false).some(o => o[1] === value)) field.setValue(value);
             }
-        } else {
-            // If no saved workspace, create default blocks
-            createDefaultBlocks();
-        }
-
-    } catch (e) {
-        console.error("Error injecting Blockly or prerequisites missing:", e);
-        showStatus(`FATAL ERROR: Could not initialize Blockly workspace: ${e.message}`, "error");
-        blocklyDiv.innerHTML = `<p style='color:red; font-weight:bold;'>Error initializing Blockly: ${e.message}. Check console (F12) and ensure all library scripts loaded correctly.</p>`;
-        return; // Stop initialization
-    }
-
-    // --- Setup Event Listeners ---
-    workspace.addChangeListener(onWorkspaceChanged);
-    workspace.addChangeListener(saveWorkspace);
-    boardSelector?.addEventListener('change', handleBoardChange);
-    document.getElementById('refreshPortsButton')?.addEventListener('click', populatePortSelector);
-    document.getElementById('uploadButton')?.addEventListener('click', handleUpload);
-    document.getElementById('serialButton')?.addEventListener('click', handleSerialMonitor);
-    document.getElementById('openButton')?.addEventListener('click', handleOpenWorkspaceFromFile);
-    document.getElementById('saveButton')?.addEventListener('click', handleSaveWorkspaceToFile);
-    document.getElementById('cleanupButton')?.addEventListener('click', cleanupWorkspace);
-    document.getElementById('resetButton')?.addEventListener('click', resetWorkspace);
-    window.addEventListener('resize', onResize, false);
-    onResize();
-
-    // --- Initial Code Generation - Moved to window.onload ---
-    // generateCodeAndUpdatePreview(); // Don't call immediately
-
-    console.log("ExoBlocks Initialization complete (Blockly injected). Waiting for window load for initial code gen.");
-    showStatus("Ready. Add blocks, select a port, and generate code.", "info");
-}
-
-// --- Run Initial Code Generation AFTER everything loads ---
-window.addEventListener('load', () => {
-     console.log("Window fully loaded. Performing initial code generation and highlighting.");
-    if (workspace) {
-        generateCodeAndUpdatePreview();
-    } else {
-        console.error("Cannot perform initial code generation: Blockly workspace not initialized.");
-        showStatus("Error: Workspace initialization failed.", "error");
-    }
- });
-
-/**
- * Handles board selection change. Updates global variable and block fields.
- */
-function handleBoardChange(event) {
-    selectedBoard = event.target.value;
-    console.log("Board changed to:", selectedBoard);
-    showStatus(`Board set to ${selectedBoard}. Pin options updated.`, "info");
-
-    // --- Update existing blocks ---
-    if (workspace) {
-        const blocksToUpdate = [
-            'io_digitalread', 'io_pwm_write',
-            'io_analogread', 'io_pinmode',
-            'sensor_light_condition', 'sensor_light_value', 'sensor_potentiometer',
-            'sensor_ultrasonic_init', 'encoder_init',
-            'l298n_setup' // Add L298N setup if its fields need updating (currently they don't)
-        ];
-        workspace.getAllBlocks(false).forEach(block => {
-            if (blocksToUpdate.includes(block.type)) {
-                // Update TRIG_PIN if it exists
-                const trigPinField = block.getField('TRIG_PIN');
-                 if (trigPinField instanceof Blockly.FieldDropdown) { updateDropdownField(trigPinField, getDigitalPinOptions()); }
-                // Update ECHO_PIN if it exists
-                const echoPinField = block.getField('ECHO_PIN');
-                 if (echoPinField instanceof Blockly.FieldDropdown) { updateDropdownField(echoPinField, getDigitalPinOptions()); }
-                 // Update CLK_PIN dropdown if it exists (for encoder)
-                const clkPinField = block.getField('CLK_PIN');
-                 if (clkPinField instanceof Blockly.FieldDropdown) { updateDropdownField(clkPinField, getDigitalPinOptions()); }
-                 // Update DT_PIN dropdown if it exists (for encoder)
-                const dtPinField = block.getField('DT_PIN');
-                 if (dtPinField instanceof Blockly.FieldDropdown) { updateDropdownField(dtPinField, getDigitalPinOptions()); }
-                // Update PIN if it exists
-                const pinField = block.getField('PIN');
-                if (pinField instanceof Blockly.FieldDropdown) {
-                    let newOptions;
-                    if (block.type === 'io_pwm_write') { newOptions = getPWMPinOptions(); }
-                    else if (block.type === 'io_analogread' || block.type.startsWith('sensor_')) { newOptions = getAnalogPinOptions(); }
-                    else { newOptions = getDigitalPinOptions(); }
-                    updateDropdownField(pinField, newOptions);
-                }
-            }
-        });
-    }
-     generateCodeAndUpdatePreview();
-}
-
-/**
- * Helper function to update options and value of a dropdown field.
- */
-function updateDropdownField(field, newOptions) {
-    const currentValue = field.getValue();
-    let valueStillValid = newOptions.some(option => option[1] === currentValue);
-    
-    // Update the options
-    field.menuGenerator_ = newOptions;
-    
-    // If the current value is not valid with new options, set to first option
-    if (!valueStillValid && newOptions.length > 0) {
-        field.setValue(newOptions[0][1]);
-    } else {
-        // Force refresh without using dummy value
-        field.forceRerender();
+        };
+        def.__exoDefaultPins = true;
     }
 }
 
-
-/**
- * Handles changes in the Blockly workspace to regenerate code.
- */
-function onWorkspaceChanged(event) {
-    if (!workspace) return;
-    if (event.isUiEvent || event.type == Blockly.Events.VIEWPORT_CHANGE || event.type == Blockly.Events.SELECTED) { return; }
-    generateCodeAndUpdatePreview();
+function isPinField(field) {
+    return field instanceof Blockly.FieldDropdown &&
+        [window.getDigitalPinOptions, window.getAnalogPinOptions, window.getPWMPinOptions].includes(field.menuGenerator_);
 }
 
-/**
- * Generates Arduino code from the workspace and updates the preview.
- */
-function generateCodeAndUpdatePreview() {
-     if (!workspace) return;
-    
-    // Check if Arduino generator is properly initialized
-    if (typeof Blockly.Arduino === 'undefined' || !(Blockly.Arduino instanceof Blockly.CodeGenerator)) {
-        console.error("Arduino generator not properly initialized. Attempting to reinitialize...");
-        try {
-            initializeArduinoGenerator();
-        } catch (e) {
-            console.error("Failed to initialize Arduino generator:", e);
-            showStatus("Error: Arduino code generator failed to initialize.", "error");
-            return;
-        }
-    }
+// ---------------------------------------------------------------------------
+// Small UI helpers
+// ---------------------------------------------------------------------------
+const $ = (id) => document.getElementById(id);
 
-    try {
-        currentCode = Blockly.Arduino.workspaceToCode(workspace);
-        const codePreview = document.getElementById('codeDiv');
-        if (codePreview) {
-            codePreview.textContent = currentCode || '/* Add blocks to generate code */';
-            if (window.Prism && typeof Prism.highlightElement === 'function' && Prism.languages && Prism.languages.clike && Prism.languages.cpp) {
-                 const elementToHighlight = document.getElementById('codeDiv');
-                 if (elementToHighlight) {
-                    try { 
-                        Prism.highlightElement(elementToHighlight); 
-                        console.log("Prism highlighting applied."); 
-                    } catch(prismError) { 
-                        console.error("Prism highlighting failed:", prismError); 
-                        showStatus("Syntax highlighting error.", "warning"); 
-                    }
-                 }
-            } else { 
-                console.warn("Prism or required languages not ready for highlighting."); 
-            }
-        } else { 
-            console.error("Code preview element ('codeDiv') not found."); 
-        }
-    } catch (e) {
-        console.error("Error generating Arduino code:", e);
-        showStatus("Error generating code: " + e.message, "error");
-        const codePreview = document.getElementById('codeDiv');
-        if (codePreview) {
-            codePreview.textContent = `/* Error generating code: ${e.message}. Check blocks and console. */`;
-        }
-        currentCode = '';
-    }
-}
-
-
-/**
- * Populates the serial port selector dropdown.
- */
-async function populatePortSelector() {
-    console.log('app.js: populatePortSelector function called.');
-    const portSelector = document.getElementById('portSelector');
-    const refreshButton = document.getElementById('refreshPortsButton');
-    if (!portSelector || !refreshButton) return;
-
-    try {
-        // Disable the refresh button and show loading state
-        refreshButton.disabled = true;
-        refreshButton.innerHTML = '<i class="fas fa-sync-alt fa-spin"></i>';
-        showStatus("Scanning for Arduino boards...", "info");
-        
-        const ports = await ipcRenderer.invoke('list-ports');
-        
-        // Clear existing options
-        portSelector.innerHTML = '<option value="">-- Select Port --</option>';
-
-        if (ports.length === 0) {
-            showStatus("No Arduino boards found. Please check your connection.", "warning");
-            portSelector.innerHTML += '<option value="" disabled>No ports available</option>';
-        } else {
-            // Add new options
-            ports.forEach(port => {
-                const option = document.createElement('option');
-                option.value = port.path;
-                
-                // Create a descriptive label
-                let label = port.path;
-                if (port.manufacturer) {
-                    label += ` - ${port.manufacturer}`;
-                }
-                if (port.vendorId && port.productId) {
-                    label += ` (VID:${port.vendorId} PID:${port.productId})`;
-                }
-                
-                option.textContent = label;
-                portSelector.appendChild(option);
-            });
-
-            showStatus(`Found ${ports.length} Arduino ${ports.length === 1 ? 'board' : 'boards'}`, "success");
-            
-            // If there's only one port, select it automatically
-            if (ports.length === 1) {
-                portSelector.value = ports[0].path;
-            }
-        }
-
-        portSelector.disabled = false;
-    } catch (error) {
-        console.error('Error listing ports:', error);
-        showStatus("Failed to scan ports: " + error.message, "error");
-        portSelector.disabled = true;
-        portSelector.innerHTML = '<option value="">-- Error Scanning Ports --</option>';
-    } finally {
-        // Re-enable the refresh button and restore its original state
-        refreshButton.disabled = false;
-        refreshButton.innerHTML = '<i class="fas fa-sync-alt"></i>';
-    }
-}
-
-
-/**
- * Handles the "Upload" button click.
- */
-async function handleUpload() {
-    console.log('app.js: uploadCode function called.');
-    const portSelector = document.getElementById('portSelector');
-    const uploadButton = document.getElementById('uploadButton');
-    
-    if (!portSelector || !portSelector.value) {
-        showStatus("Please select a port first", "error");
-        return;
-    }
-
-    // Create a progress indicator for long-running uploads
-    let uploadStage = 1;
-    const stages = ['Detecting board', 'Compiling code', 'Uploading to board', 'Finalizing'];
-    let progressTimer = null;
-    
-    try {
-        // Disable the upload button and show loading state
-        uploadButton.disabled = true;
-        uploadButton.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading...';
-        showStatus("Starting upload process...", "info");
-        
-        const selectedPort = portSelector.value;
-        const code = Blockly.Arduino.workspaceToCode(workspace);
-        
-        // Start progress updates
-        progressTimer = setInterval(() => {
-            if (uploadStage < stages.length) {
-                showStatus(`${stages[uploadStage]}... (this may take a while)`, "info");
-                uploadStage++;
-            } else {
-                uploadStage = 1; // Reset for next cycle if needed
-            }
-        }, 5000); // Update status every 5 seconds
-        
-        try {
-            // First detect the board
-            showStatus("Detecting board...", "info");
-            const boardInfo = await ipcRenderer.invoke('detect-board', selectedPort);
-            
-            if (!boardInfo) {
-                clearInterval(progressTimer);
-                progressTimer = null;
-                showStatus("Could not detect board. Is it connected properly?", "error");
-                return;
-            }
-            
-            // Handle different response formats from board detection
-            let fqbn;
-            if (boardInfo.matching_boards && boardInfo.matching_boards.length > 0) {
-                // New format from our code changes
-                fqbn = boardInfo.matching_boards[0].fqbn;
-            } else if (boardInfo.boards && boardInfo.boards.length > 0) {
-                // Old format that might still be in use
-                fqbn = boardInfo.boards[0].fqbn;
-            } else {
-                // Fallback to default board for FTDI devices
-                const boardSelector = document.getElementById('boardSelector');
-                const selectedBoardValue = boardSelector ? boardSelector.value : 'nano';
-                fqbn = getBoardFqbn(selectedBoardValue);
-                console.log('Using fallback FQBN:', fqbn);
-            }
-            
-            if (!fqbn) {
-                clearInterval(progressTimer);
-                progressTimer = null;
-                showStatus("Could not determine board type. Using Arduino Nano with old bootloader.", "warning");
-                fqbn = 'arduino:avr:nano:cpu=atmega328old';
-            }
-            
-            console.log('Using FQBN for upload:', fqbn);
-            showStatus("Starting compilation and upload...", "info");
-
-            // Upload the code - the backend handles compilation and upload together
-            try {
-                const result = await ipcRenderer.invoke('upload-code', { code, port: selectedPort, board: fqbn });
-                
-                // Clear the progress timer
-                if (progressTimer) {
-                    clearInterval(progressTimer);
-                    progressTimer = null;
-                }
-                
-                if (result && result.success) {
-                    showStatus(result.message, "success");
-                } else if (result) {
-                    showStatus("Upload failed: " + result.message, "error");
-                    console.error('Upload error details:', result.error);
-                } else {
-                    showStatus("Upload failed: No response from upload process", "error");
-                }
-            } catch (uploadError) {
-                // Clear the progress timer
-                if (progressTimer) {
-                    clearInterval(progressTimer);
-                    progressTimer = null;
-                }
-                console.error('Upload error:', uploadError);
-                showStatus("Upload failed: " + uploadError.message, "error");
-            }
-    } catch (error) {
-            // Clear the progress timer
-            if (progressTimer) {
-                clearInterval(progressTimer);
-                progressTimer = null;
-            }
-            console.error('Upload error:', error);
-            showStatus("Upload failed: " + error.message, "error");
-        }
-    } catch (error) {
-        // Clear the progress timer
-        if (progressTimer) {
-            clearInterval(progressTimer);
-            progressTimer = null;
-        }
-        console.error('Upload process error:', error);
-        showStatus("Upload process error: " + error.message, "error");
-    } finally {
-        // Always re-enable the upload button
-        if (uploadButton) {
-            uploadButton.disabled = false;
-            uploadButton.innerHTML = '<i class="fas fa-upload"></i> Upload';
-        }
-    }
-}
-
-/**
- * Placeholder for Serial Monitor functionality.
- */
-function handleSerialMonitor() {
-    alert("Serial Monitor functionality is not yet implemented in this version.");
-}
-
-
-/**
- * Handles window resize event to resize Blockly SVG.
- */
-function onResize() {
-    const blocklyArea = document.getElementById('blocklyArea');
-    const blocklyDiv = document.getElementById('blocklyDiv');
-    if (!blocklyArea || !blocklyDiv || !workspace) return;
-
-    let element = blocklyDiv;
-    let x = 0, y = 0;
-    do {
-        x += element.offsetLeft;
-        y += element.offsetTop;
-        element = element.offsetParent;
-    } while (element);
-
-    blocklyDiv.style.left = x + 'px';
-    blocklyDiv.style.top = y + 'px';
-    blocklyDiv.style.width = blocklyArea.offsetWidth + 'px';
-    blocklyDiv.style.height = blocklyArea.offsetHeight + 'px';
-
-    Blockly.svgResize(workspace);
-}
-
-/**
- * Displays status messages to the user.
- */
 function showStatus(message, type = 'info') {
-    const statusElement = document.getElementById('statusMessages');
-    if (statusElement) {
-        statusElement.textContent = message;
-        statusElement.className = `status-messages status-${type}`;
-        console.log(`Status [${type}]: ${message}`);
-    } else {
-        console.warn("Status message element not found.");
-    }
+    const el = $('statusMessages');
+    if (!el) return;
+    el.textContent = message;
+    el.title = message;
+    el.className = `status-messages status-${type}`;
 }
 
 /**
- * Disables or enables a DOM element.
+ * Modal dialog. Resolves with the entered text (prompt), true (confirm/alert)
+ * or null when cancelled.
  */
-function disableElement(elementId, disabled) {
-     const element = document.getElementById(elementId);
-     if (element) {
-         element.disabled = disabled;
-     }
+function showDialog({ message, input = null, okText = 'OK', cancelText = 'Cancel', danger = false }) {
+    return new Promise((resolve) => {
+        const overlay = document.createElement('div');
+        overlay.className = 'modal-overlay';
+        overlay.id = 'customPromptOverlay';
+        const dialog = document.createElement('div');
+        dialog.className = 'modal';
+        dialog.id = 'customPromptDialog';
+        dialog.setAttribute('role', 'dialog');
+        dialog.setAttribute('aria-modal', 'true');
+
+        const text = document.createElement('p');
+        text.textContent = message;
+        dialog.appendChild(text);
+
+        let field = null;
+        if (input !== null) {
+            field = document.createElement('input');
+            field.type = 'text';
+            field.value = input;
+            dialog.appendChild(field);
+        }
+
+        const buttons = document.createElement('div');
+        buttons.className = 'modal-buttons';
+        if (cancelText) {
+            const cancel = document.createElement('button');
+            cancel.className = 'btn';
+            cancel.textContent = cancelText;
+            cancel.onclick = () => close(null);
+            buttons.appendChild(cancel);
+        }
+        const ok = document.createElement('button');
+        ok.className = danger ? 'btn btn-primary btn-danger' : 'btn btn-primary';
+        ok.textContent = okText;
+        ok.onclick = () => close(field ? field.value : true);
+        buttons.appendChild(ok);
+        dialog.appendChild(buttons);
+        overlay.appendChild(dialog);
+
+        const onKey = (e) => {
+            if (e.key === 'Escape') { e.preventDefault(); close(null); }
+            else if (e.key === 'Enter') { e.preventDefault(); close(field ? field.value : true); }
+        };
+        function close(value) {
+            document.removeEventListener('keydown', onKey, true);
+            overlay.remove();
+            resolve(value);
+        }
+        overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) close(null); });
+        document.addEventListener('keydown', onKey, true);
+        document.body.appendChild(overlay);
+        (field || ok).focus();
+        if (field) field.select();
+    });
 }
 
+function downloadFile(filename, content, type) {
+    const url = URL.createObjectURL(new Blob([content], { type }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
-// --- Block Definitions ---
-// Defines the visual appearance and fields of blocks
-function defineAllBlocks() { // Renamed from defineBaseBlocks
-    // HSL Colors are defined globally above
+function safeFilename(name, fallback, extension) {
+    let base = (name || '').trim().replace(/\.[a-z0-9]{1,4}$/i, '').replace(/[^a-zA-Z0-9_\-]/g, '_');
+    if (!base) base = fallback;
+    return base + extension;
+}
+
+// ---------------------------------------------------------------------------
+// Block definitions
+// ---------------------------------------------------------------------------
+function defineAllBlocks() {
 
     // --- Blink Built-in LED Block ---
     Blockly.Blocks['inout_buildin_led_blink'] = { init: function() { this.appendDummyInput().appendField("Blink Built-in LED (Pin 13)"); this.appendValueInput("DELAY_TIME").setCheck("Number").appendField("Delay (ms)"); this.setInputsInline(true); this.setPreviousStatement(true, null); this.setNextStatement(true, null); this.setColour(ARDUINO_IO_HUE); this.setTooltip("Blinks the LED on Pin 13 with the specified delay."); this.setHelpUrl(""); } };
@@ -779,8 +258,6 @@ function defineAllBlocks() { // Renamed from defineBaseBlocks
     Blockly.Blocks['arduino_loop'] = { init: function() { this.appendStatementInput("LOOP").appendField("Arduino Loop Forever"); this.setColour(ARDUINO_GENERAL_HUE); this.setTooltip("Code in here repeats forever."); this.setHelpUrl(""); } };
 
     // --- Standard Arduino IO Block Definitions (Using Fields) ---
-    // Remove or comment out the conflicting block definition
-    // Blockly.Blocks['io_digitalwrite'] = { init: function() { ... } };
     Blockly.Blocks['io_digitalread'] = { init: function() { this.appendDummyInput().appendField("Digital Read Pin#").appendField(new Blockly.FieldDropdown(getDigitalPinOptions), "PIN"); this.setInputsInline(true); this.setOutput(true, "Boolean"); this.setColour(ARDUINO_IO_HUE); this.setTooltip("Read HIGH or LOW from a digital pin."); this.setHelpUrl(""); } };
     // io_pwm_write is defined in app_io.js (value input PIN, which is what the
     // generator in libs/generator/arduino_io.js reads). A dropdown version here
@@ -800,416 +277,637 @@ function defineAllBlocks() { // Renamed from defineBaseBlocks
     Blockly.Blocks['serial_available'] = { init: function() { this.appendDummyInput().appendField("Serial Available Bytes"); this.setOutput(true, "Number"); this.setColour(ARDUINO_SERIAL_HUE); this.setTooltip("Number of bytes available for reading from serial port."); this.setHelpUrl(""); } };
     Blockly.Blocks['serial_read'] = { init: function() { this.appendDummyInput().appendField("Serial Read Byte"); this.setOutput(true, "Number"); this.setColour(ARDUINO_SERIAL_HUE); this.setTooltip("Reads incoming serial data (one byte)."); this.setHelpUrl(""); } };
 
-    // --- Sensor Block Definitions ---
-    Blockly.Blocks['sensor_light_condition'] = { init: function() { this.appendDummyInput().appendField("Light Sensor is").appendField(new Blockly.FieldDropdown([["Light","LIGHT"], ["Dark","DARK"]]), "STATE"); this.appendDummyInput().appendField("on pin").appendField(new Blockly.FieldDropdown(getAnalogPinOptions), "PIN"); this.setInputsInline(true); this.setOutput(true, "Boolean"); this.setColour(SENSORS_HUE); this.setTooltip("Checks if the light sensor reading is light (< 300) or dark (>= 300)."); this.setHelpUrl(""); } };
-    Blockly.Blocks['sensor_light_value'] = { init: function() { this.appendDummyInput().appendField("Light Sensor value on pin").appendField(new Blockly.FieldDropdown(getAnalogPinOptions), "PIN"); this.setInputsInline(true); this.setOutput(true, "Number"); this.setColour(SENSORS_HUE); this.setTooltip("Reads the raw analog value (0-1023) from a light sensor."); this.setHelpUrl(""); } };
-    Blockly.Blocks['sensor_potentiometer'] = { init: function() { this.appendDummyInput().appendField("Potentiometer value on pin").appendField(new Blockly.FieldDropdown(getAnalogPinOptions), "PIN"); this.appendDummyInput().appendField("as").appendField(new Blockly.FieldDropdown([["Value (0-1023)","VALUE"], ["Percentage (0-100)","PERCENTAGE"]]), "UNIT"); this.setInputsInline(true); this.setOutput(true, "Number"); this.setColour(SENSORS_HUE); this.setTooltip("Reads the value from a potentiometer, either raw (0-1023) or as a percentage (0-100)."); this.setHelpUrl(""); } };
-    Blockly.Blocks['sensor_ultrasonic_init'] = { 
-      init: function() { 
-        this.appendDummyInput()
-            .appendField("Setup Ultrasonic Sensor")
-            .appendField(new Blockly.FieldVariable("mySonar"), "SONAR_VAR"); 
-        this.appendDummyInput()
-            .setAlign(Blockly.inputs.Align.RIGHT)
-            .appendField("Trig Pin")
-            .appendField(new Blockly.FieldDropdown(getDigitalPinOptions), "TRIG_PIN"); 
-        this.appendDummyInput()
-            .setAlign(Blockly.inputs.Align.RIGHT)
-            .appendField("Echo Pin")
-            .appendField(new Blockly.FieldDropdown(getDigitalPinOptions), "ECHO_PIN"); 
-        this.appendDummyInput()
-            .setAlign(Blockly.inputs.Align.RIGHT)
-            .appendField("Max Distance (cm)")
-            .appendField(new Blockly.FieldNumber(200, 1, 500, 1), "MAX_DIST");
-        this.setPreviousStatement(true, null); 
-        this.setNextStatement(true, null); 
-        this.setColour(SENSORS_HUE); 
-        this.setTooltip("Initializes an ultrasonic sensor using the NewPing library. Set max distance in centimeters (1-500cm)."); 
-        this.setHelpUrl("https://bitbucket.org/teckel12/arduino-new-ping/wiki/Home"); 
-      } 
-    };
-    Blockly.Blocks['sensor_ultrasonic_read'] = { init: function() { this.appendDummyInput().appendField("Distance in").appendField(new Blockly.FieldDropdown([["cm","CM"], ["inch","INCH"]]), "UNIT"); this.appendDummyInput().appendField("from sensor").appendField(new Blockly.FieldVariable("mySonar"), "SONAR_VAR"); this.setInputsInline(true); this.setOutput(true, "Number"); this.setColour(SENSORS_HUE); this.setTooltip("Reads the distance (using NewPing library) from the specified ultrasonic sensor. Returns 0 if no echo."); this.setHelpUrl("https://bitbucket.org/teckel12/arduino-new-ping/wiki/Home"); } };
-    Blockly.Blocks['encoder_init'] = { init: function() { this.appendDummyInput().appendField("Setup Encoder").appendField(new Blockly.FieldVariable("myEncoder"), "ENCODER_VAR"); this.appendDummyInput().setAlign(Blockly.inputs.Align.RIGHT).appendField("Clock Pin").appendField(new Blockly.FieldDropdown(getDigitalPinOptions), "CLK_PIN"); this.appendDummyInput().setAlign(Blockly.inputs.Align.RIGHT).appendField("Data Pin").appendField(new Blockly.FieldDropdown(getDigitalPinOptions), "DT_PIN"); this.setPreviousStatement(true, null); this.setNextStatement(true, null); this.setColour(SENSORS_HUE); this.setTooltip("Initializes a rotary encoder using the Encoder library."); this.setHelpUrl("https://www.pjrc.com/teensy/td_libs_Encoder.html"); } };
-    Blockly.Blocks['encoder_read'] = { init: function() { this.appendDummyInput().appendField("Read Encoder").appendField(new Blockly.FieldVariable("myEncoder"), "ENCODER_VAR"); this.setInputsInline(true); this.setOutput(true, "Number"); this.setColour(SENSORS_HUE); this.setTooltip("Reads the current count from the specified encoder."); this.setHelpUrl("https://www.pjrc.com/teensy/td_libs_Encoder.html"); } };
-    Blockly.Blocks['encoder_write'] = { init: function() { this.appendDummyInput().appendField("Set Encoder").appendField(new Blockly.FieldVariable("myEncoder"), "ENCODER_VAR"); this.appendValueInput("VALUE").setCheck("Number").appendField("Value"); this.setInputsInline(true); this.setPreviousStatement(true, null); this.setNextStatement(true, null); this.setColour(SENSORS_HUE); this.setTooltip("Sets the internal count of the specified encoder."); this.setHelpUrl("https://www.pjrc.com/teensy/td_libs_Encoder.html"); } };
-
-    // --- Standard Block Definitions (Logic, Loops, Math, Text) ---
-    // REMOVED - Relying on blocks.min.js from CDN for these standard visuals
-
-
 } // end defineAllBlocks
 
-/**
- * Creates and connects default blocks with shadow blocks
- */
-function createDefaultBlocks() {
-    if (!workspace) return;
+// ---------------------------------------------------------------------------
+// Initialization
+// ---------------------------------------------------------------------------
+function initialize() {
+    document.body.classList.toggle('web-mode', !isDesktop);
+    $('modeInfo').textContent = isDesktop
+        ? `Desktop app v${APP_VERSION}`
+        : `Browser version v${APP_VERSION}: export the code or use the desktop app to upload`;
 
-    try {
-        // Clear existing blocks
-        workspace.clear();
-
-        // Create setup block
-        const setupBlock = workspace.newBlock('arduino_setup');
-        setupBlock.initSvg();
-        setupBlock.render();
-        setupBlock.moveBy(50, 50);
-
-        // Create loop block
-        const loopBlock = workspace.newBlock('arduino_loop');
-        loopBlock.initSvg();
-        loopBlock.render();
-        loopBlock.moveBy(50, 200);  // Position it below setup block
-
-        // Add a default delay block to loop
-        const delayBlock = workspace.newBlock('time_delay');
-        
-        // Create shadow block for delay time
-        const shadowBlock = workspace.newBlock('math_number');
-        shadowBlock.setFieldValue(1000, 'NUM');
-        shadowBlock.initSvg();
-        
-        // Connect shadow to delay
-        const delayInput = delayBlock.getInput('DELAY_TIME_MILI');
-        if (delayInput && delayInput.connection) {
-            delayInput.connection.connect(shadowBlock.outputConnection);
-        }
-        
-        delayBlock.initSvg();
-        delayBlock.render();
-
-        // Connect delay to loop block
-        const loopConnection = loopBlock.getInput('LOOP').connection;
-        if (loopConnection) {
-            loopConnection.connect(delayBlock.previousConnection);
-        }
-
-        // Center the blocks
-        workspace.scrollCenter();
-        
-        workspace.render();
-    } catch (e) {
-        console.error("Failed to create default blocks:", e);
-        showStatus("Failed to create default blocks: " + e.message, "error");
-    }
-}
-
-/**
- * Resets the workspace to default state
- */
-function resetWorkspace() {
-    if (!workspace) return;
-    
-    try {
-        createDefaultBlocks();
-        saveWorkspace();
-        showStatus("Workspace reset to default state", "success");
-    } catch (e) {
-        console.error("Failed to reset workspace:", e);
-        showStatus("Failed to reset workspace: " + e.message, "error");
-    }
-}
-
-/**
- * Handles loading a workspace from a JSON file.
- */
-function handleOpenWorkspaceFromFile() {
-    if (!workspace) {
-        showStatus("Cannot open: Workspace not initialized.", "error");
+    if (typeof Blockly === 'undefined' || !Blockly.Arduino) {
+        showStatus('Could not load the block editor. Reload the page.', 'error');
         return;
     }
 
-    const fileInput = document.createElement('input');
-    fileInput.type = 'file';
-    fileInput.accept = '.json,application/json'; // Accept .json files
+    defineAllBlocks();
+    if (typeof defineSensorBlocks === 'function') defineSensorBlocks();
+    if (typeof defineMotorBlocks === 'function') defineMotorBlocks();
+    applyDefaultPins();
 
-    fileInput.onchange = (event) => {
-        const file = event.target.files[0];
-        if (!file) {
-            showStatus("File open cancelled.", "info");
-            return;
+    const savedBoard = localStorage.getItem('exoblocks.board');
+    if (savedBoard && BOARDS[savedBoard]) $('boardSelector').value = savedBoard;
+    selectedBoard = $('boardSelector').value;
+
+    try {
+        workspace = Blockly.inject($('blocklyDiv'), {
+            toolbox: $('toolbox'),
+            // Served locally so the desktop app works offline.
+            media: 'libs/blockly/media/',
+            renderer: 'zelos',
+            theme: Blockly.Themes.Classic,
+            grid: { spacing: 20, length: 3, colour: '#e6e2dc', snap: true },
+            zoom: { controls: true, wheel: true, startScale: 0.9, maxScale: 3, minScale: 0.3, scaleSpeed: 1.2 },
+            maxInstances: { arduino_setup: 1, arduino_loop: 1 },
+            trashcan: true,
+            move: { scrollbars: true, drag: true, wheel: true }
+        });
+    } catch (e) {
+        console.error('Blockly inject failed:', e);
+        showStatus(`Could not start the block editor: ${e.message}`, 'error');
+        return;
+    }
+
+    Blockly.dialog.setPrompt((message, defaultValue, callback) => {
+        showDialog({ message, input: defaultValue || '' }).then(callback);
+    });
+    Blockly.dialog.setConfirm((message, callback) => {
+        showDialog({ message, okText: 'Yes', cancelText: 'No' }).then(v => callback(v === true));
+    });
+    Blockly.dialog.setAlert((message, callback) => {
+        showDialog({ message, cancelText: null }).then(() => callback && callback());
+    });
+
+    if (!restoreWorkspace()) createDefaultBlocks();
+
+    workspace.addChangeListener(onWorkspaceChanged);
+    new ResizeObserver(() => Blockly.svgResize(workspace)).observe($('blocklyArea'));
+
+    $('boardSelector').addEventListener('change', handleBoardChange);
+    $('refreshPortsButton').addEventListener('click', populatePortSelector);
+    $('uploadButton').addEventListener('click', handleUpload);
+    $('newButton').addEventListener('click', handleNewProject);
+    $('openButton').addEventListener('click', handleOpenWorkspaceFromFile);
+    $('saveButton').addEventListener('click', handleSaveWorkspaceToFile);
+    $('undoButton').addEventListener('click', () => workspace.undo(false));
+    $('redoButton').addEventListener('click', () => workspace.undo(true));
+    $('cleanupButton').addEventListener('click', cleanupWorkspace);
+    $('copyButton').addEventListener('click', copyCode);
+    $('exportButton').addEventListener('click', handleExport);
+    document.addEventListener('keydown', onShortcut);
+
+    setupExamples();
+    setupBlockSearch();
+    setupTabs();
+    setupSplitter();
+    SerialMonitor.init();
+
+    generateCodeAndUpdatePreview();
+    updateUndoButtons();
+    if (isDesktop) populatePortSelector();
+    showStatus('Ready');
+}
+
+function onShortcut(e) {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    const key = e.key.toLowerCase();
+    if (key === 's') { e.preventDefault(); handleSaveWorkspaceToFile(); }
+    else if (key === 'u' && isDesktop) { e.preventDefault(); handleUpload(); }
+}
+
+// ---------------------------------------------------------------------------
+// Workspace and code
+// ---------------------------------------------------------------------------
+let saveTimer = null;
+
+function onWorkspaceChanged(event) {
+    updateUndoButtons();
+    if (event.isUiEvent) return;
+    generateCodeAndUpdatePreview();
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveWorkspace, 300);
+}
+
+function updateUndoButtons() {
+    if (!workspace) return;
+    $('undoButton').disabled = workspace.getUndoStack().length === 0;
+    $('redoButton').disabled = workspace.getRedoStack().length === 0;
+}
+
+function generateCodeAndUpdatePreview() {
+    if (!workspace) return;
+    const view = $('codeDiv');
+    try {
+        currentCode = Blockly.Arduino.workspaceToCode(workspace);
+        view.textContent = currentCode;
+        if (window.Prism && Prism.languages.cpp) Prism.highlightElement(view);
+    } catch (e) {
+        console.error('Code generation failed:', e);
+        currentCode = '';
+        view.textContent = `/* Could not generate code: ${e.message} */`;
+        showStatus(`Could not generate code: ${e.message}`, 'error');
+    }
+}
+
+function createDefaultBlocks() {
+    Blockly.Events.disable();
+    try {
+        workspace.clear();
+        const xml = `<xml xmlns="https://developers.google.com/blockly/xml">
+            <block type="arduino_setup" x="40" y="40"><field name="BAUD_RATE">9600</field></block>
+            <block type="arduino_loop" x="40" y="200"><statement name="LOOP">
+                <block type="time_delay"><value name="DELAY_TIME_MILI"><shadow type="math_number"><field name="NUM">1000</field></shadow></value></block>
+            </statement></block></xml>`;
+        Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(xml), workspace);
+    } finally {
+        Blockly.Events.enable();
+    }
+    workspace.clearUndo();
+    generateCodeAndUpdatePreview();
+}
+
+function restoreWorkspace() {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (!saved) return false;
+    try {
+        const data = JSON.parse(saved);
+        Blockly.serialization.workspaces.load(data, workspace);
+        workspace.clearUndo();
+        return true;
+    } catch (e) {
+        console.error('Could not restore the saved workspace:', e);
+        showStatus('Your last program could not be restored, starting a new one.', 'warning');
+        return false;
+    }
+}
+
+function saveWorkspace() {
+    if (!workspace) return;
+    try {
+        const state = Blockly.serialization.workspaces.save(workspace);
+        state.version = WORKSPACE_VERSION;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {
+        console.error('Could not save the workspace:', e);
+        showStatus(`Could not save your program in this browser: ${e.message}`, 'error');
+    }
+}
+
+// True when the workspace holds more than the starting setup/loop/delay.
+function hasUserBlocks() {
+    return workspace.getAllBlocks(false).some(b => !['arduino_setup', 'arduino_loop', 'time_delay', 'math_number'].includes(b.type));
+}
+
+async function handleNewProject() {
+    if (hasUserBlocks()) {
+        const ok = await showDialog({ message: 'Start a new program? The blocks on the workspace will be removed. Save first if you want to keep them.', okText: 'Start new' });
+        if (!ok) return;
+    }
+    createDefaultBlocks();
+    saveWorkspace();
+    showStatus('New program');
+}
+
+function cleanupWorkspace() {
+    workspace.cleanUp();
+    showStatus('Blocks tidied up');
+}
+
+function handleBoardChange(event) {
+    selectedBoard = event.target.value;
+    localStorage.setItem('exoblocks.board', selectedBoard);
+    Blockly.Events.setGroup(true);
+    for (const block of workspace.getAllBlocks(false)) {
+        const defaults = DEFAULT_PINS[block.type] || {};
+        for (const input of block.inputList) {
+            for (const field of input.fieldRow) {
+                if (!isPinField(field)) continue;
+                const options = field.getOptions(false);
+                if (options.some(o => o[1] === field.getValue())) {
+                    field.forceRerender();
+                    continue;
+                }
+                const preferred = defaults[field.name];
+                const fallback = options.find(o => o[1] === preferred) || options.find(o => o[1] !== '0' && o[1] !== '1') || options[0];
+                field.setValue(fallback[1]);
+            }
         }
+    }
+    Blockly.Events.setGroup(false);
+    generateCodeAndUpdatePreview();
+    showStatus(`Board set to ${BOARDS[selectedBoard].name}`);
+}
 
+// ---------------------------------------------------------------------------
+// Files
+// ---------------------------------------------------------------------------
+function handleOpenWorkspaceFromFile() {
+    const picker = document.createElement('input');
+    picker.type = 'file';
+    picker.accept = '.json,application/json';
+    picker.onchange = () => {
+        const file = picker.files[0];
+        if (!file) return;
         const reader = new FileReader();
-        reader.onload = (e) => {
+        reader.onload = () => {
             try {
-                const fileContent = e.target.result;
-                const workspaceData = JSON.parse(fileContent);
-
-                // Basic validation (can be more thorough)
-                if (typeof workspaceData !== 'object' || workspaceData === null || (!workspaceData.blocks && !workspaceData.variables)) {
-                     throw new Error("Invalid or empty workspace file format.");
+                const data = JSON.parse(reader.result);
+                if (!data || typeof data !== 'object' || (!data.blocks && !data.variables)) {
+                    throw new Error('this is not an ExoBlocks project file');
                 }
-
-                // Check workspace version if present
-                if (workspaceData.version && workspaceData.version !== WORKSPACE_VERSION) {
-                    console.warn(`Opening workspace with version mismatch: file version ${workspaceData.version}, current version ${WORKSPACE_VERSION}`);
-                    showStatus("Workspace version mismatch. Some blocks may not load or behave as expected.", "warning");
-                }
-
-                workspace.clear(); // Clear existing blocks
-                Blockly.serialization.workspaces.load(workspaceData, workspace);
-                showStatus(`Workspace loaded from ${file.name}`, "success");
-                generateCodeAndUpdatePreview(); // Update code preview after loading
-                saveWorkspace(); // Optionally, auto-save the newly opened workspace to localStorage
-            } catch (err) {
-                console.error("Error loading workspace from file:", err);
-                showStatus(`Error loading file: ${err.message}`, "error");
+                workspace.clear();
+                Blockly.serialization.workspaces.load(data, workspace);
+                saveWorkspace();
+                showStatus(`Opened ${file.name}`, 'success');
+            } catch (e) {
+                showStatus(`Could not open ${file.name}: ${e.message}`, 'error');
             }
         };
-        reader.onerror = (e) => {
-            console.error("Error reading file:", e);
-            showStatus("Error reading file.", "error");
-        };
-
         reader.readAsText(file);
     };
-
-    fileInput.click(); // Programmatically open the file dialog
+    picker.click();
 }
 
-/**
- * Handles saving the current Blockly workspace to a JSON file.
- */
-function handleSaveWorkspaceToFile() {
-    if (!workspace) {
-        showStatus("Cannot save: Workspace not initialized.", "error");
-        return;
-    }
+async function handleSaveWorkspaceToFile() {
+    const name = await showDialog({ message: 'Save the project as:', input: 'my_project.json', okText: 'Save' });
+    if (name === null) return;
+    const filename = safeFilename(name, 'my_project', '.json');
+    const state = Blockly.serialization.workspaces.save(workspace);
+    state.version = WORKSPACE_VERSION;
+    downloadFile(filename, JSON.stringify(state, null, 2), 'application/json');
+    showStatus(`Saved ${filename}`, 'success');
+}
 
+async function handleExport() {
+    const name = await showDialog({ message: 'Export the Arduino code as:', input: 'my_sketch', okText: 'Export' });
+    if (name === null) return;
+    const filename = safeFilename(name, 'my_sketch', '.ino');
+    downloadFile(filename, Blockly.Arduino.workspaceToCode(workspace), 'text/plain');
+    showStatus(`Exported ${filename}. Open it in the Arduino IDE to upload.`, 'success');
+}
+
+async function copyCode() {
     try {
-        const workspaceData = Blockly.serialization.workspaces.save(workspace);
-        workspaceData.version = WORKSPACE_VERSION; // Add version tracking
-        const jsonData = JSON.stringify(workspaceData, null, 2); // Pretty print JSON
-
-        showCustomPrompt("Enter filename for your workspace (e.g., my_project.json):", "exoblocks_workspace.json", (userFilename) => {
-            if (userFilename === null) { // User pressed cancel or closed modal
-                showStatus("Save to file cancelled.", "info");
-                return;
-            }
-
-            userFilename = userFilename.trim();
-            if (userFilename === "") {
-                userFilename = "exoblocks_workspace.json"; // Default if empty
-            }
-
-            // Ensure .json extension
-            if (!userFilename.toLowerCase().endsWith('.json')) {
-                userFilename += '.json';
-            }
-
-            const blob = new Blob([jsonData], { type: 'application/json' });
-            const url = window.URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = userFilename;
-            document.body.appendChild(a); // Required for Firefox
-            a.click();
-            document.body.removeChild(a);
-            window.URL.revokeObjectURL(url);
-            showStatus(`Workspace saved to ${userFilename}`, "success");
-        });
-
+        await navigator.clipboard.writeText(currentCode);
+        showStatus('Code copied', 'success');
     } catch (e) {
-        console.error("Failed to prepare workspace for saving:", e);
-        showStatus("Failed to save workspace to file: " + e.message, "error");
+        const range = document.createRange();
+        range.selectNodeContents($('codeDiv'));
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        showStatus('Press Ctrl+C to copy the selected code');
     }
 }
 
-/**
- * Saves the workspace to localStorage
- */
-function saveWorkspace(event) {
-    // Don't save after every UI event if called by change listener
-    if (event && (event.isUiEvent || event.type == Blockly.Events.VIEWPORT_CHANGE || event.type == Blockly.Events.SELECTED)) {
-        return;
+// ---------------------------------------------------------------------------
+// Examples
+// ---------------------------------------------------------------------------
+function setupExamples() {
+    const select = $('exampleSelector');
+    for (const example of window.EXOBLOCKS_EXAMPLES || []) {
+        const option = document.createElement('option');
+        option.value = example.id;
+        option.textContent = example.title;
+        option.title = example.description;
+        select.appendChild(option);
     }
-    
-    if (!workspace) {
-        showStatus("Cannot save: Workspace not initialized.", "error");
-        return;
-    }
-
-    try {
-        // Save workspace with version tracking
-        const workspaceState = Blockly.serialization.workspaces.save(workspace);
-        workspaceState.version = WORKSPACE_VERSION;
-        localStorage.setItem('arduinoWorkspace', JSON.stringify(workspaceState));
-        console.log("Workspace saved");
-        showStatus("Workspace saved successfully", "success");
-    } catch (e) {
-        console.error("Failed to save workspace:", e);
-        showStatus("Failed to save workspace: " + e.message, "error");
-    }
-}
-
-/**
- * Cleans up the workspace by organizing blocks
- */
-function cleanupWorkspace() {
-    if (!workspace) return;
-    
-    try {
-        // Start a compound change to group the cleanup operation
-        if (Blockly.Events) {
-            Blockly.Events.setGroup(true);
-        }
-        
-        // Organize the blocks
-        workspace.cleanUp();
-        
-        // End the compound change
-        if (Blockly.Events) {
-            Blockly.Events.setGroup(false);
-        }
-        
-        // Save the cleaned workspace
-        saveWorkspace();
-        showStatus("Workspace cleaned up successfully", "success");
-    } catch (e) {
-        console.error("Failed to cleanup workspace:", e);
-        showStatus("Failed to cleanup workspace: " + e.message, "error");
-    }
-}
-
-// Add cleanup function to window for toolbar access
-window.cleanupWorkspace = cleanupWorkspace;
-
-// --- Initialize the Application ---
-// Wait for the DOM to be fully loaded before calling initialize
-document.addEventListener('DOMContentLoaded', initialize);
-
-// Add styles for header
-const styles = `
-h1 {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 10px 20px;
-    margin: 0;
-}
-
-.social-links {
-    display: flex;
-    gap: 15px;
-    align-items: center;
-}
-
-.social-icon {
-    color: white;
-    text-decoration: none;
-    transition: transform 0.3s ease;
-}
-
-.social-icon:hover {
-    transform: scale(1.1);
-    color: rgba(255, 255, 255, 0.8);
-}
-
-.social-icon i {
-    font-size: 20px;
-}
-`;
-
-// Add the styles and modify the title when the document loads
-document.addEventListener('DOMContentLoaded', function() {
-    // Add our custom styles
-    const styleSheet = document.createElement('style');
-    styleSheet.textContent = styles;
-    document.head.appendChild(styleSheet);
-
-    // Find the h1 element
-    const title = document.querySelector('h1');
-    if (title) {
-        // Create social links
-        const socialLinks = document.createElement('div');
-        socialLinks.className = 'social-links';
-        socialLinks.innerHTML = `
-            <a href="https://www.exoidrobotics.com" class="social-icon" target="_blank" title="Website">
-                <i class="fas fa-globe"></i>
-            </a>
-            <a href="https://www.facebook.com/exoidrobotics" class="social-icon" target="_blank" title="Facebook">
-                <i class="fab fa-facebook"></i>
-            </a>
-            <a href="https://www.instagram.com/exoidrobotics/" class="social-icon" target="_blank" title="Instagram">
-                <i class="fab fa-instagram"></i>
-            </a>
-            <a href="https://github.com/ExoidRoboticsPH" class="social-icon" target="_blank" title="GitHub">
-                <i class="fab fa-github"></i>
-            </a>
-        `;
-
-        // Wrap the existing text in a span
-        const titleText = title.textContent;
-        title.textContent = '';
-        const textSpan = document.createElement('span');
-        textSpan.textContent = titleText;
-        title.appendChild(textSpan);
-        
-        // Add social links to the title
-        title.appendChild(socialLinks);
-    }
-});
-
-// Export functionality
-document.getElementById('exportButton')?.addEventListener('click', () => {
-    const code = Blockly.Arduino.workspaceToCode(workspace);
-    if (!code) {
-        showStatus("No code to export. Add some blocks!", "warning");
-        return;
-    }
-
-    showCustomPrompt("Enter filename for export (e.g., my_sketch):", "arduino_sketch", (userFilename) => {
-        if (userFilename === null) { // User pressed cancel or closed modal
-            showStatus("Export cancelled by user.", "info");
-            return;
-        }
-
-        userFilename = userFilename.trim();
-        if (userFilename === "") {
-            userFilename = "arduino_sketch"; // Default if empty
-            showStatus("No filename entered, using default: arduino_sketch.ino", "info");
-        }
-
-        // Sanitize filename: replace invalid characters with underscore, ensure .ino extension
-        let sanitizedFilename = userFilename.replace(/[^a-zA-Z0-9_\-\.]/g, '_');
-        
-        // Ensure .ino extension
-        if (sanitizedFilename.toLowerCase().endsWith('.ino')) {
-            // Already has .ino, remove it to prevent duplication if user typed it
-            sanitizedFilename = sanitizedFilename.substring(0, sanitizedFilename.length - 4);
-        }
-        // Remove other common extensions to avoid sketch.txt.ino etc.
-        const commonExtensions = ['.txt', '.js', '.cpp', '.c', '.h'];
-        commonExtensions.forEach(ext => {
-            if (sanitizedFilename.toLowerCase().endsWith(ext)) {
-                sanitizedFilename = sanitizedFilename.substring(0, sanitizedFilename.length - ext.length);
-            }
-        });
-        sanitizedFilename += '.ino';
-
-        const blob = new Blob([code], { type: 'text/plain' });
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = sanitizedFilename;
-        a.click();
-        window.URL.revokeObjectURL(url);
-        showStatus(`Code exported as ${sanitizedFilename}`, "success");
+    select.addEventListener('change', async () => {
+        const example = (window.EXOBLOCKS_EXAMPLES || []).find(e => e.id === select.value);
+        select.value = '';
+        if (example) await loadExample(example);
     });
-});
-
-// Upload and Refresh buttons are wired once in initialize() (handleUpload and
-// populatePortSelector). They used to get a second listener here too, so every
-// click started two uploads / two port scans that fought over the same COM port.
-
-// Add getBoardFqbn helper function (if not already present)
-function getBoardFqbn(boardId) {
-    // Map simple board IDs to Arduino CLI FQBNs
-    const boardMap = {
-        uno: 'arduino:avr:uno',
-        nano: 'arduino:avr:nano:cpu=atmega328old', // Use old bootloader by default for Nano
-        mega: 'arduino:avr:mega'  // Assuming Mega 2560
-    };
-    return boardMap[boardId] || null;
 }
+
+async function loadExample(example) {
+    if (hasUserBlocks()) {
+        const ok = await showDialog({ message: `Open the "${example.title}" example? The blocks on the workspace will be replaced.`, okText: 'Open example' });
+        if (!ok) return;
+    }
+    workspace.clear();
+    Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(example.xml), workspace);
+    workspace.scrollCenter();
+    saveWorkspace();
+    showStatus(`${example.title}: ${example.description}`);
+}
+
+// ---------------------------------------------------------------------------
+// Block search: shows matching toolbox blocks in the flyout
+// ---------------------------------------------------------------------------
+let blockIndex = null;
+
+function buildBlockIndex() {
+    const scratch = new Blockly.Workspace();
+    const index = [];
+    for (const category of $('toolbox').querySelectorAll('category')) {
+        const categoryName = category.getAttribute('name') || '';
+        for (const el of category.children) {
+            if (el.tagName.toLowerCase() !== 'block') continue;
+            let label = el.getAttribute('type');
+            try {
+                label = Blockly.Xml.domToBlock(el.cloneNode(true), scratch).toString();
+            } catch (e) { /* keep the type name */ }
+            index.push({ el, categoryName, haystack: `${label} ${el.getAttribute('type').replace(/_/g, ' ')} ${categoryName}`.toLowerCase() });
+        }
+    }
+    scratch.dispose();
+    return index;
+}
+
+function setupBlockSearch() {
+    const input = $('blockSearch');
+    let timer = null;
+    input.addEventListener('input', () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => showSearchResults(input.value), 120);
+    });
+    input.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            input.value = '';
+            workspace.getToolbox().getFlyout().hide();
+        }
+    });
+    input.addEventListener('focus', () => { if (input.value) showSearchResults(input.value); });
+}
+
+function showSearchResults(query) {
+    const toolbox = workspace.getToolbox();
+    const flyout = toolbox.getFlyout();
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) { flyout.hide(); return; }
+    if (!blockIndex) blockIndex = buildBlockIndex();
+    const matches = blockIndex.filter(item => words.every(w => item.haystack.includes(w)));
+    toolbox.clearSelection();
+    const contents = matches.length
+        ? matches.slice(0, 40).map(item => ({ kind: 'block', blockxml: item.el.cloneNode(true) }))
+        : [{ kind: 'label', text: `No blocks match "${query}"` }];
+    flyout.show(contents);
+    flyout.scrollToStart();
+}
+
+// ---------------------------------------------------------------------------
+// Side panel: tabs and resizable splitter
+// ---------------------------------------------------------------------------
+function setupTabs() {
+    const tabs = [['codeTab', 'codePanel'], ['serialTab', 'serialPanel']];
+    for (const [tabId, panelId] of tabs) {
+        $(tabId).addEventListener('click', () => {
+            for (const [otherTab, otherPanel] of tabs) {
+                const active = otherTab === tabId;
+                $(otherTab).classList.toggle('active', active);
+                $(otherTab).setAttribute('aria-selected', String(active));
+                $(otherPanel).hidden = !active;
+            }
+        });
+    }
+}
+
+function setupSplitter() {
+    const splitter = $('splitter');
+    const workbench = document.querySelector('.workbench');
+    const setWidth = (px) => {
+        const total = workbench.clientWidth;
+        const clamped = Math.max(260, Math.min(total * 0.75, px));
+        document.documentElement.style.setProperty('--side-width', `${clamped}px`);
+        return clamped;
+    };
+    const saved = Number(localStorage.getItem(SIDE_WIDTH_KEY));
+    if (saved) setWidth(saved);
+
+    splitter.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        splitter.setPointerCapture(e.pointerId);
+        splitter.classList.add('dragging');
+        const right = workbench.getBoundingClientRect().right;
+        const move = (ev) => setWidth(right - ev.clientX);
+        const up = (ev) => {
+            splitter.removeEventListener('pointermove', move);
+            splitter.removeEventListener('pointerup', up);
+            splitter.classList.remove('dragging');
+            localStorage.setItem(SIDE_WIDTH_KEY, String(Math.round(setWidth(right - ev.clientX))));
+        };
+        splitter.addEventListener('pointermove', move);
+        splitter.addEventListener('pointerup', up);
+    });
+    splitter.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        const panel = document.querySelector('.side-panel');
+        const width = setWidth(panel.getBoundingClientRect().width + (e.key === 'ArrowLeft' ? 40 : -40));
+        localStorage.setItem(SIDE_WIDTH_KEY, String(Math.round(width)));
+    });
+}
+
+// ---------------------------------------------------------------------------
+// Ports and upload (desktop app)
+// ---------------------------------------------------------------------------
+const ARDUINO_USB_VENDORS = ['2341', '2a03', '1a86', '0403', '10c4', '067b'];
+
+async function populatePortSelector() {
+    if (!isDesktop) return;
+    const select = $('portSelector');
+    const refresh = $('refreshPortsButton');
+    const previous = select.value;
+    refresh.disabled = true;
+    refresh.innerHTML = '<i class="fas fa-sync-alt fa-spin"></i>';
+    try {
+        const ports = await bridge.invoke('list-ports');
+        // Boards (Arduino, CH340, FTDI, CP210x, Prolific) first, other ports after.
+        const isBoard = (p) => ARDUINO_USB_VENDORS.includes(String(p.vendorId || '').toLowerCase());
+        ports.sort((a, b) => Number(isBoard(b)) - Number(isBoard(a)) || a.path.localeCompare(b.path, undefined, { numeric: true }));
+        select.innerHTML = '';
+        const placeholder = new Option(ports.length ? 'Select a port' : 'No ports found', '');
+        select.appendChild(placeholder);
+        for (const port of ports) {
+            const label = port.manufacturer ? `${port.path} (${port.manufacturer})` : port.path;
+            select.appendChild(new Option(label, port.path));
+        }
+        const boards = ports.filter(isBoard);
+        if (ports.some(p => p.path === previous)) select.value = previous;
+        else if (boards.length === 1) select.value = boards[0].path;
+        showStatus(boards.length
+            ? `Found ${boards.length} board${boards.length === 1 ? '' : 's'}`
+            : 'No board found. Plug in the USB cable and scan again.', boards.length ? 'success' : 'warning');
+    } catch (e) {
+        showStatus(`Could not list ports: ${e.message}`, 'error');
+    } finally {
+        refresh.disabled = false;
+        refresh.innerHTML = '<i class="fas fa-sync-alt"></i>';
+        SerialMonitor.updateControls();
+    }
+}
+
+let uploading = false;
+
+async function handleUpload() {
+    if (!isDesktop || uploading) return;
+    const port = $('portSelector').value;
+    if (!port) {
+        showStatus('Select the port your board is connected to first', 'error');
+        $('portSelector').focus();
+        return;
+    }
+    const button = $('uploadButton');
+    const board = BOARDS[selectedBoard];
+    uploading = true;
+    button.disabled = true;
+    button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> <span>Uploading</span>';
+    const reconnect = SerialMonitor.isConnectedTo(port);
+    if (reconnect) await SerialMonitor.disconnect();
+    showStatus(`Compiling and uploading to ${board.name} on ${port}. The first upload can take a minute.`);
+    try {
+        const code = Blockly.Arduino.workspaceToCode(workspace);
+        const result = await bridge.invoke('upload-code', { code, port, board: board.fqbn });
+        if (result && result.success) {
+            showStatus(`Uploaded to ${board.name} on ${port}`, 'success');
+        } else {
+            showStatus(result ? result.message : 'Upload failed: no response', 'error');
+            if (result && result.error) console.warn('Upload error details:', result.error);
+        }
+    } catch (e) {
+        showStatus(`Upload failed: ${e.message}`, 'error');
+    } finally {
+        uploading = false;
+        button.disabled = false;
+        button.innerHTML = '<i class="fas fa-upload"></i> <span>Upload</span>';
+        if (reconnect) setTimeout(() => SerialMonitor.connect(), 1500);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Serial Monitor: desktop app (IPC) or browser (Web Serial, Chrome/Edge)
+// ---------------------------------------------------------------------------
+const SerialMonitor = {
+    MAX_CHARS: 200000,
+    port: null,          // desktop: port path; browser: SerialPort object
+    reader: null,
+    connected: false,
+    busy: false,
+
+    init() {
+        $('serialConnectButton').addEventListener('click', () => (this.connected ? this.disconnect() : this.connect()));
+        $('serialClearButton').addEventListener('click', () => { $('serialOutput').textContent = ''; });
+        $('serialSendForm').addEventListener('submit', (e) => { e.preventDefault(); this.send(); });
+        $('portSelector').addEventListener('change', () => this.updateControls());
+        if (isDesktop) {
+            bridge.on('serial-data', ({ port, data }) => { if (port === this.port) this.append(data); });
+            bridge.on('serial-closed', ({ port }) => { if (port === this.port) this.onClosed('Disconnected'); });
+        }
+        if (!isDesktop && !('serial' in navigator)) {
+            $('serialHint').textContent = 'The Serial Monitor needs the desktop app, or Chrome or Edge on a computer.';
+        } else if (!isDesktop) {
+            $('serialHint').textContent = 'Close any other program using the board (such as the Arduino IDE) before connecting.';
+        }
+        this.updateControls();
+    },
+
+    available() { return isDesktop || ('serial' in navigator); },
+
+    isConnectedTo(portPath) { return this.connected && isDesktop && this.port === portPath; },
+
+    updateControls() {
+        const button = $('serialConnectButton');
+        const canConnect = this.available() && (!isDesktop || !!$('portSelector').value);
+        button.disabled = this.busy || (!this.connected && !canConnect);
+        button.innerHTML = this.connected
+            ? '<i class="fas fa-plug-circle-xmark"></i> <span>Disconnect</span>'
+            : '<i class="fas fa-plug"></i> <span>Connect</span>';
+        button.classList.toggle('btn-primary', !this.connected);
+        $('serialInput').disabled = !this.connected;
+        $('serialSendButton').disabled = !this.connected;
+        $('baudSelector').disabled = this.connected;
+    },
+
+    append(text) {
+        const out = $('serialOutput');
+        let content = out.textContent + text;
+        if (content.length > this.MAX_CHARS) content = content.slice(-this.MAX_CHARS);
+        out.textContent = content;
+        if ($('autoscrollCheck').checked) out.scrollTop = out.scrollHeight;
+    },
+
+    async connect() {
+        if (this.connected || this.busy) return;
+        const baudRate = Number($('baudSelector').value);
+        this.busy = true;
+        this.updateControls();
+        try {
+            if (isDesktop) {
+                const portPath = $('portSelector').value;
+                if (!portPath) throw new Error('select a port first');
+                await bridge.invoke('open-port', portPath, { baudRate });
+                this.port = portPath;
+                showStatus(`Serial Monitor connected to ${portPath} at ${baudRate} baud`, 'success');
+            } else {
+                const port = await navigator.serial.requestPort();
+                await port.open({ baudRate });
+                this.port = port;
+                this.readLoop(port);
+                showStatus(`Serial Monitor connected at ${baudRate} baud`, 'success');
+            }
+            this.connected = true;
+        } catch (e) {
+            if (e && e.name === 'NotFoundError') showStatus('No port selected');
+            else showStatus(`Serial Monitor could not connect: ${e.message}`, 'error');
+        } finally {
+            this.busy = false;
+            this.updateControls();
+        }
+    },
+
+    async readLoop(port) {
+        const decoder = new TextDecoder();
+        while (port.readable && this.port === port) {
+            this.reader = port.readable.getReader();
+            try {
+                for (;;) {
+                    const { value, done } = await this.reader.read();
+                    if (done) break;
+                    this.append(decoder.decode(value, { stream: true }));
+                }
+            } catch (e) {
+                if (this.port === port) this.onClosed(`Serial Monitor disconnected: ${e.message}`);
+                break;
+            } finally {
+                this.reader.releaseLock();
+                this.reader = null;
+            }
+        }
+    },
+
+    async disconnect() {
+        if (!this.connected) return;
+        const port = this.port;
+        this.port = null;
+        try {
+            if (isDesktop) {
+                await bridge.invoke('close-port', port);
+            } else {
+                if (this.reader) await this.reader.cancel();
+                await port.close();
+            }
+        } catch (e) {
+            console.warn('Closing the serial port failed:', e);
+        }
+        this.onClosed('Serial Monitor disconnected');
+    },
+
+    onClosed(message) {
+        this.connected = false;
+        this.port = null;
+        this.updateControls();
+        showStatus(message);
+    },
+
+    async send() {
+        const input = $('serialInput');
+        if (!this.connected || !input.value) return;
+        const text = input.value + $('lineEnding').value.replace(/\\n/g, '\n').replace(/\\r/g, '\r');
+        try {
+            if (isDesktop) {
+                await bridge.invoke('write-port', this.port, text);
+            } else {
+                const writer = this.port.writable.getWriter();
+                await writer.write(new TextEncoder().encode(text));
+                writer.releaseLock();
+            }
+            input.value = '';
+        } catch (e) {
+            showStatus(`Could not send: ${e.message}`, 'error');
+        }
+    }
+};
+
+document.addEventListener('DOMContentLoaded', initialize);
