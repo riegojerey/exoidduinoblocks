@@ -1,7 +1,6 @@
 const { app, BrowserWindow, ipcMain, shell } = require('electron');
 const path = require('path');
 const { SerialPort } = require('serialport');
-const { ReadlineParser } = require('@serialport/parser-readline');
 const fs = require('fs');
 const { execFileSync, spawn } = require('child_process');
 const os = require('os');
@@ -433,28 +432,57 @@ async function openSerialPort(portPath, options = {}) {
     });
 }
 
-// Handle serial port operations
-ipcMain.handle('open-port', async (event, portPath, options) => {
-    log.info('Opening port:', portPath, 'with options:', options);
-    try {
-        validatePortPath(portPath);
-        const port = await openSerialPort(portPath, options);
-        
-        // Setup parser
-        const parser = port.pipe(new ReadlineParser({ delimiter: '\r\n' }));
-        
-        // Handle incoming data
-        parser.on('data', (data) => {
-            log.info('Received:', data);
-            event.sender.send('serial-data', { port: portPath, data });
-        });
+// --- Serial monitor ---
+const SERIAL_BAUD_RATES = [300, 1200, 2400, 4800, 9600, 14400, 19200, 28800, 38400, 57600, 115200];
 
-        return { success: true, message: 'Port opened successfully' };
-    } catch (error) {
-        log.error('Failed to open port:', error);
-        throw error;
+ipcMain.handle('open-port', async (event, portPath, options = {}) => {
+    validatePortPath(portPath);
+    const baudRate = Number(options && options.baudRate) || 9600;
+    if (!SERIAL_BAUD_RATES.includes(baudRate)) {
+        throw new Error(`Unsupported baud rate: ${options.baudRate}`);
     }
+    log.info('Opening serial monitor port:', portPath, 'baud', baudRate);
+    const port = await openSerialPort(portPath, { baudRate });
+    const sender = event.sender;
+    // Forward raw chunks (not lines) so Serial.print() without a newline shows up too.
+    port.on('data', (chunk) => {
+        if (!sender.isDestroyed()) sender.send('serial-data', { port: portPath, data: chunk.toString('utf8') });
+    });
+    port.on('close', () => {
+        openPorts.delete(portPath);
+        if (!sender.isDestroyed()) sender.send('serial-closed', { port: portPath });
+    });
+    return { success: true, message: `Connected to ${portPath} at ${baudRate} baud` };
 });
+
+ipcMain.handle('write-port', async (event, portPath, text) => {
+    validatePortPath(portPath);
+    const port = openPorts.get(portPath);
+    if (!port || !port.isOpen) throw new Error('Serial port is not open');
+    if (typeof text !== 'string' || text.length > 4096) throw new Error('Invalid data to send');
+    await new Promise((resolve, reject) => port.write(text, (err) => (err ? reject(err) : port.drain(resolve))));
+    return { success: true };
+});
+
+ipcMain.handle('close-port', async (event, portPath) => {
+    validatePortPath(portPath);
+    await closeOwnPort(portPath);
+    return { success: true };
+});
+
+// Close a port this app opened (the serial monitor) so the uploader can use it.
+async function closeOwnPort(portPath) {
+    const port = openPorts.get(portPath);
+    if (!port) return false;
+    openPorts.delete(portPath);
+    if (port.isOpen) {
+        await new Promise((resolve) => port.close(() => resolve()));
+        // Give the OS a moment to release the handle before avrdude opens it.
+        await new Promise(resolve => setTimeout(resolve, 300));
+    }
+    log.info(`Closed serial monitor on ${portPath}`);
+    return true;
+}
 
 // Handle Arduino board detection
 ipcMain.handle('detect-board', async (event, portPath) => {
@@ -634,28 +662,10 @@ function runCommandAsync(file, args, options = {}) {
 }
 
 // Add this function to force kill any processes using the COM port
+// Release the port before uploading. Only ports opened by this app are closed;
+// the old version killed every process whose command line mentioned the port.
 async function forceReleasePort(port) {
-    log.info(`Attempting to force release ${port}`);
-    
-    if (process.platform === 'win32') {
-        try {
-            // Get the COM port number
-            const portNumber = port.replace(/\D/g, '');
-            
-            // Use PowerShell to find and kill processes using the COM port
-            const psCommand = `Get-CimInstance -ClassName Win32_Process | Where-Object { $_.CommandLine -like '*${port}*' -or $_.CommandLine -like '*COM${portNumber}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`;
-            
-            await runCommandAsync('powershell.exe', ['-NoProfile', '-Command', psCommand], {
-                timeout: 10000
-            });
-            
-            log.info(`Force released ${port}`);
-            // Wait a moment after killing processes
-            await new Promise(resolve => setTimeout(resolve, 1000));
-        } catch (error) {
-            log.warn(`Error during force release of ${port}:`, error);
-        }
-    }
+    await closeOwnPort(port);
 }
 
 // Add this function to check if a port is actually available

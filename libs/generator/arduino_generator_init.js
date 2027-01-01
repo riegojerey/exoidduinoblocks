@@ -282,6 +282,72 @@ function initializeArduinoGenerator() {
      * @param {Blockly.Workspace} workspace The workspace to generate code from.
      * @return {string} Generated Arduino code.
      */
+    /**
+     * Re-indent generated C++ by brace depth. Block generators indent their
+     * own output inconsistently (e.g. L298N and switch/case bodies), so the
+     * final sketch is normalised here: 2 spaces per level, case bodies one
+     * level under their label, preprocessor lines at column 0.
+     * @param {string} code
+     * @return {string}
+     */
+    Blockly.Arduino.reindent = function(code) {
+        var out = [];
+        var depth = 0;
+        var caseDepths = [];
+        var inBlockComment = false;
+        var lines = code.split('\n');
+        for (var i = 0; i < lines.length; i++) {
+            var line = lines[i].trim();
+            if (!line) { out.push(''); continue; }
+            if (inBlockComment) {
+                out.push('  '.repeat(depth) + ' ' + line);
+                if (line.indexOf('*/') !== -1) inBlockComment = false;
+                continue;
+            }
+            if (line.charAt(0) === '#') { out.push(line); continue; }
+            var level = depth;
+            var inCase = caseDepths.length && caseDepths[caseDepths.length - 1] === depth;
+            if (line.charAt(0) === '}') {
+                level = depth - 1;
+            } else if (/^(case\b[^:]*|default\s*):/.test(line)) {
+                if (!inCase) caseDepths.push(depth);
+            } else if (inCase) {
+                level = depth + 1;
+            }
+            // Code nested deeper inside a case body keeps the case body's extra level.
+            level += caseDepths.filter(function(d) { return d < depth; }).length;
+            out.push('  '.repeat(Math.max(level, 0)) + line);
+
+            // Count braces outside strings, character literals and comments.
+            var quote = null;
+            for (var j = 0; j < line.length; j++) {
+                var c = line.charAt(j);
+                if (quote) {
+                    if (c === '\\') j++;
+                    else if (c === quote) quote = null;
+                } else if (c === '"' || c === "'") {
+                    quote = c;
+                } else if (c === '/' && line.charAt(j + 1) === '/') {
+                    break;
+                } else if (c === '/' && line.charAt(j + 1) === '*') {
+                    var end = line.indexOf('*/', j + 2);
+                    if (end === -1) { inBlockComment = true; break; }
+                    j = end + 1;
+                } else if (c === '{') {
+                    depth++;
+                } else if (c === '}') {
+                    if (caseDepths.length && caseDepths[caseDepths.length - 1] === depth) caseDepths.pop();
+                    depth = Math.max(depth - 1, 0);
+                }
+            }
+        }
+        return out.join('\n')
+            .replace(/\{\n(\s*\n)+/g, '{\n')        // no blank line right after an opening brace
+            .replace(/\n(\s*\n)+(\s*\})/g, '\n$2')  // or right before a closing one
+            .replace(/\n{3,}/g, '\n\n')
+            .replace(/^\n+/, '');
+    };
+
     Blockly.Arduino.workspaceToCode = function(workspace) {
         try {
             // Initialize the generator (clears definitions_, setups_, etc.)
@@ -312,7 +378,7 @@ function initializeArduinoGenerator() {
             // The Blockly.Arduino.finish function will correctly use 
             // Blockly.Arduino.definitions_, Blockly.Arduino.setups_ (populated by block generators)
             // and the mainBlockCode (which should primarily be from arduino_loop).
-            return Blockly.Arduino.finish(mainBlockCode);
+            return Blockly.Arduino.reindent(Blockly.Arduino.finish(mainBlockCode));
 
         } catch (e) {
             console.error("Error in Arduino workspaceToCode:", e);
@@ -438,7 +504,6 @@ function initializeArduinoGenerator() {
     // Remove conflicting variables_set implementation
     // Variables are now handled in variables.js
 
-    console.log("Custom Arduino generator initialized.");
 
 } // End of initializeArduinoGenerator function definition
 

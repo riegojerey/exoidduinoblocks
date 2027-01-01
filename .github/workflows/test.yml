@@ -29,23 +29,34 @@ jobs:
       - name: Install Chromium
         run: npx playwright-core install --with-deps chromium
 
-      - name: Generate code for every block and sample program
+      - name: Code generation and browser UI tests
         run: npm test
+
+      - name: Keep screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-screenshots
+          path: tests/out/*.png
+          if-no-files-found: ignore
 
       - uses: arduino/setup-arduino-cli@v2.1.0
         with:
           version: 1.6.1
 
-      - name: Install AVR core and libraries
+      - name: Install cores and libraries
         run: |
           arduino-cli core update-index
-          arduino-cli core install arduino:avr
+          arduino-cli core install arduino:avr arduino:megaavr
           arduino-cli lib install NewPing Servo Stepper Encoder PID
 
-      - name: Compile sample programs for Arduino Uno
+      # Every board in the Board menu, every sample program and example.
+      - name: Compile for every supported board
         run: |
-          for sketch in tests/out/*/; do
-            echo "::group::$sketch"
-            arduino-cli compile --fqbn arduino:avr:uno "$sketch"
-            echo "::endgroup::"
+          for fqbn in arduino:avr:uno arduino:avr:nano arduino:avr:mega arduino:avr:leonardo arduino:megaavr:nona4809; do
+            for sketch in tests/out/*/; do
+              echo "::group::$fqbn $sketch"
+              arduino-cli compile --fqbn "$fqbn" "$sketch"
+              echo "::endgroup::"
+            done
           done

@@ -18,7 +18,6 @@ if (typeof Blockly === 'undefined') {
  * and the pin dropdown functions (getDigitalPinOptions).
  */
 function defineMotorBlocks() {
-    console.log("Defining motor blocks...");
 
     // Check if HUE constants are available (optional safety check)
     // Use global constants defined in app.js or provide fallbacks
@@ -178,7 +177,6 @@ function defineMotorBlocks() {
       }
     };
 
-    console.log("Motor block definitions complete.");
 }
 
 // Define the function globally so app.js can call it

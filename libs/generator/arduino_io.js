@@ -122,17 +122,6 @@ Blockly.Blocks['io_analogread_dropdown'] = {
 };
 
 // Analog Read Block with Input
-Blockly.Blocks['io_analogread'] = {
-    init: function() {
-        this.appendValueInput('PIN')
-            .setCheck(['Number', 'String', 'Variable'])  // Accept numbers, strings, and variables
-            .appendField('Analog Read Pin');
-        this.setOutput(true, 'Number');
-        this.setColour(260);
-        this.setTooltip('Read an analog value (0-1023) from an analog pin');
-        this.setHelpUrl('https://www.arduino.cc/reference/en/language/functions/analog-io/analogread/');
-    }
-};
 
 // Generator for Analog Read with Dropdown
 Blockly.Arduino.forBlock['io_analogread_dropdown'] = function(block) {

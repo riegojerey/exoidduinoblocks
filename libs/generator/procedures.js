@@ -91,17 +91,4 @@ Blockly.Arduino.forBlock['custom_return_value_statement'] = function(block) {
   return 'return ' + value + ';\n';
 };
 
-// --- TEST BLOCK ---
-Blockly.Blocks['test_procedures_block'] = {
-  init: function() {
-    this.appendDummyInput().appendField("TEST PROCEDURES BLOCK");
-    this.setPreviousStatement(true, null);
-    this.setNextStatement(true, null);
-    this.setColour(0); // Black color for easy spotting
-  }
-};
 
-Blockly.Arduino.forBlock['test_procedures_block'] = function(block) {
-  return '// Test block from procedures.js\n';
-};
-console.log("Procedures.js: test_procedures_block defined."); // Log to confirm execution

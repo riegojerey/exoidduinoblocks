@@ -68,17 +68,6 @@ Blockly.Blocks['io_digitalwrite'] = {
 };
 
 // Digital Read Block
-Blockly.Blocks['io_digitalread'] = {
-    init: function() {
-        this.appendValueInput("PIN")
-            .setCheck(['Number', 'Pin'])  // Accept numbers and pin type
-            .appendField("Digital Read Pin");
-        this.setOutput(true, "Number");
-        this.setColour(260);
-        this.setTooltip("Read HIGH (1) or LOW (0) from a digital pin\nPin must be 0-53");
-        this.setHelpUrl("https://www.arduino.cc/reference/en/language/functions/digital-io/digitalread/");
-    }
-};
 
 // PWM Write Block
 Blockly.Blocks['io_pwm_write'] = {
@@ -292,13 +281,4 @@ Blockly.Blocks['io_digitalread_num'] = {
 };
 
 // --- Standard Arduino Structure Blocks ---
-Blockly.Blocks['arduino_loop'] = {
-    init: function() {
-        this.appendStatementInput("LOOP")
-            .setCheck(null)
-            .appendField("Arduino Loop Forever");
-        this.setColour(ARDUINO_GENERAL_HUE);
-        this.setTooltip("Code in here repeats forever.");
-        this.setHelpUrl("");
-    }
-}; 
+ 

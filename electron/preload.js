@@ -3,9 +3,9 @@
 // so it can only reach the IPC channels listed here.
 const { contextBridge, ipcRenderer } = require('electron');
 
-const INVOKE_CHANNELS = ['list-ports', 'detect-board', 'upload-code', 'install-library', 'install-board', 'open-port'];
+const INVOKE_CHANNELS = ['list-ports', 'detect-board', 'upload-code', 'install-library', 'install-board', 'open-port', 'write-port', 'close-port'];
 const SEND_CHANNELS = ['renderer-ready'];
-const RECEIVE_CHANNELS = ['serial-data', 'main-acknowledge'];
+const RECEIVE_CHANNELS = ['serial-data', 'serial-closed', 'main-acknowledge'];
 
 contextBridge.exposeInMainWorld('exoBridge', {
     isElectron: true,
