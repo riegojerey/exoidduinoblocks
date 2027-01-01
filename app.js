@@ -30,8 +30,7 @@ const BOARDS = {
     nano: { name: 'Arduino Nano', fqbn: 'arduino:avr:nano' },
     nano_old: { name: 'Arduino Nano (old bootloader)', fqbn: 'arduino:avr:nano:cpu=atmega328old' },
     mega: { name: 'Arduino Mega 2560', fqbn: 'arduino:avr:mega' },
-    leonardo: { name: 'Arduino Leonardo', fqbn: 'arduino:avr:leonardo' },
-    nano_every: { name: 'Arduino Nano Every', fqbn: 'arduino:megaavr:nona4809' }
+    leonardo: { name: 'Arduino Leonardo', fqbn: 'arduino:avr:leonardo' }
 };
 
 function getBoardFqbn(boardId) {
@@ -55,12 +54,6 @@ const boardPins = {
         digital: [["0 (RX)", "0"], ["1 (TX)", "1"], ["2 (SDA)", "2"], ["3 (PWM/SCL)", "3"], ["4", "4"], ["5 (PWM)", "5"], ["6 (PWM)", "6"], ["7", "7"], ["8", "8"], ["9 (PWM)", "9"], ["10 (PWM)", "10"], ["11 (PWM)", "11"], ["12", "12"], ["13 (PWM/LED)", "13"], ["A0", "A0"], ["A1", "A1"], ["A2", "A2"], ["A3", "A3"], ["A4", "A4"], ["A5", "A5"]],
         pwm: [ ["3", "3"], ["5", "5"], ["6", "6"], ["9", "9"], ["10", "10"], ["11", "11"], ["13", "13"] ],
         analog: [ ["A0", "A0"], ["A1", "A1"], ["A2", "A2"], ["A3", "A3"], ["A4", "A4"], ["A5", "A5"] ]
-    },
-    // Arduino Nano Every (ATmega4809): PWM on 3, 5, 6, 9, 10
-    nano_every: {
-        digital: [["0 (RX)", "0"], ["1 (TX)", "1"], ["2", "2"], ["3 (PWM)", "3"], ["4", "4"], ["5 (PWM)", "5"], ["6 (PWM)", "6"], ["7", "7"], ["8", "8"], ["9 (PWM)", "9"], ["10 (PWM)", "10"], ["11", "11"], ["12", "12"], ["13 (LED)", "13"], ["A0", "A0"], ["A1", "A1"], ["A2", "A2"], ["A3", "A3"], ["A4", "A4"], ["A5", "A5"], ["A6", "A6"], ["A7", "A7"]],
-        pwm: [ ["3", "3"], ["5", "5"], ["6", "6"], ["9", "9"], ["10", "10"] ],
-        analog: [ ["A0", "A0"], ["A1", "A1"], ["A2", "A2"], ["A3", "A3"], ["A4", "A4"], ["A5", "A5"], ["A6", "A6"], ["A7", "A7"] ]
     },
     mega: {
         digital: [

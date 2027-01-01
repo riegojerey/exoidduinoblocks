@@ -30,9 +30,11 @@ jobs:
         shell: pwsh
         run: |
           $res = "dist\win-unpacked\resources\arduino-data"
-          foreach ($p in @("arduino-cli.exe", "packages\arduino\hardware\avr", "packages\arduino\hardware\megaavr", "libraries\Servo", "libraries\NewPing", "libraries\Encoder", "libraries\PID")) {
+          foreach ($p in @("arduino-cli.exe", "packages\arduino\hardware\avr", "libraries\Servo", "libraries\NewPing", "libraries\Encoder", "libraries\PID")) {
             if (-not (Test-Path (Join-Path $res $p))) { throw "Missing in the app: $p" }
           }
+          if (Test-Path (Join-Path $res "downloads")) { throw "Download cache was bundled into the app" }
+          Get-ChildItem $res -Directory | ForEach-Object { "{0}  {1:N0} MB" -f $_.Name, ((Get-ChildItem $_.FullName -Recurse -File | Measure-Object Length -Sum).Sum / 1MB) }
           Get-ChildItem dist\*.exe | ForEach-Object { "{0}  {1:N1} MB" -f $_.Name, ($_.Length / 1MB) }
 
       # Compile a real sketch with the CLI and core exactly as the app ships them.
@@ -46,8 +48,6 @@ jobs:
           Set-Content sketch\sketch.ino "#include <Servo.h>`nServo s;`nvoid setup() { s.attach(9); }`nvoid loop() { s.write(90); }"
           & "$res\arduino-cli.exe" compile --config-file "$res\arduino-cli.yaml" --fqbn arduino:avr:uno sketch
           if ($LASTEXITCODE -ne 0) { throw "compile failed" }
-          & "$res\arduino-cli.exe" compile --config-file "$res\arduino-cli.yaml" --fqbn arduino:megaavr:nona4809 sketch
-          if ($LASTEXITCODE -ne 0) { throw "compile failed (Nano Every)" }
 
       - uses: actions/upload-artifact@v4
         with:

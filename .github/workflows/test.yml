@@ -47,13 +47,13 @@ jobs:
       - name: Install cores and libraries
         run: |
           arduino-cli core update-index
-          arduino-cli core install arduino:avr arduino:megaavr
+          arduino-cli core install arduino:avr
           arduino-cli lib install NewPing Servo Stepper Encoder PID
 
       # Every board in the Board menu, every sample program and example.
       - name: Compile for every supported board
         run: |
-          for fqbn in arduino:avr:uno arduino:avr:nano arduino:avr:mega arduino:avr:leonardo arduino:megaavr:nona4809; do
+          for fqbn in arduino:avr:uno arduino:avr:nano arduino:avr:mega arduino:avr:leonardo; do
             for sketch in tests/out/*/; do
               echo "::group::$fqbn $sketch"
               arduino-cli compile --fqbn "$fqbn" "$sketch"

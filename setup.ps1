@@ -152,12 +152,9 @@ $env:ARDUINO_DIRECTORIES_DOWNLOADS = Join-Path $arduinoDataDir "downloads"
 Write-Host "Initializing Arduino CLI (core update and AVR core install)..."
 Invoke-Checked "arduino-cli core update-index" { & $arduinoCliPath core update-index --config-file "$configPath" }
 
-# Install core packages - Essential for offline compilation.
-# arduino:avr = Uno, Nano, Mega, Leonardo; arduino:megaavr = Nano Every.
-foreach ($core in @("arduino:avr", "arduino:megaavr")) {
-    Write-Host "Installing $core core..."
-    Invoke-Checked "arduino-cli core install $core" { & $arduinoCliPath core install $core --config-file "$configPath" }
-}
+# Install the AVR core (Uno, Nano, Mega, Leonardo) for offline compilation.
+Write-Host "Installing arduino:avr core..."
+Invoke-Checked "arduino-cli core install arduino:avr" { & $arduinoCliPath core install arduino:avr --config-file "$configPath" }
 
 # Install the libraries the generated sketches #include (into arduino-data/libraries).
 # Encoder is Paul Stoffregen's library (the Encoder block uses its API).
